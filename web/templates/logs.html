@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ANTARES Logs</title>
+<style>@import url('https://fonts.googleapis.com/css2?family=Audiowide&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Inter',sans-serif;background:#f8f9fc;color:#1a1a2e}
+.sidebar{position:fixed;left:0;top:0;width:240px;height:100vh;background:#fff;border-right:1px solid #e8e8f0;padding:24px 16px;display:flex;flex-direction:column;gap:8px}
+.sidebar .logo{font-size:30px;font-weight:900;margin-bottom:20px;padding:0 8px;font-family:'Audiowide',cursive;letter-spacing:2px}.sidebar .logo span{color:#f43f5e}
+.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#64748b;text-decoration:none;font-size:13px;font-weight:500;transition:all .2s}
+.sidebar a:hover,.sidebar a.active{background:#f1f5f9;color:#4f46e5}.sidebar a.active{background:#eef2ff;font-weight:600}
+.main{margin-left:240px;padding:24px 28px;max-width:1100px}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}.topbar h1{font-size:22px;font-weight:700}
+.btn-export{padding:10px 20px;background:#4f46e5;color:#fff;border:none;border-radius:10px;cursor:pointer;font-weight:600;font-size:12px;margin-bottom:16px;transition:all .2s}
+.btn-export:hover{background:#4338ca}
+.card{background:#fff;border-radius:14px;border:1px solid #f1f5f9;overflow:hidden}
+table{width:100%;border-collapse:collapse}th{text-align:left;padding:10px 14px;font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;font-weight:600;background:#fafafa;border-bottom:1px solid #f1f5f9}
+td{padding:10px 14px;font-size:12px;border-bottom:1px solid #f8f8fc}
+@media(max-width:768px){.sidebar{display:none}.main{margin-left:0}}</style></head>
+<body>
+<div class="sidebar"><div class="logo" style="font-size:30px;font-weight:900;font-family:'Audiowide',cursive;letter-spacing:2px"><span style="color:#f43f5e">A</span>NTARES</div>
+<a href="/">📊 Dashboard</a><a href="/threats">⚠️ Threats</a><a href="/ports">🔌 Ports</a><a href="/logs" class="active">📋 Logs</a><a href="/users">👥 Users</a>
+<div style="margin-top:auto;padding-top:16px;border-top:1px solid #e8e8f0;font-size:12px;color:#64748b">{{session.user}} · <a href="/logout" style="color:#f43f5e">Logout</a></div></div>
+<div class="main"><div class="topbar"><h1>📋 Activity Logs</h1></div>
+<button class="btn-export" onclick="window.open('/api/export')">📥 Export CSV</button>
+<div class="card"><table><thead><tr><th>Time</th><th>Source</th><th>Destination</th><th>Port</th><th>Attack Type</th><th>Risk</th></tr></thead><tbody id="tb"><tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px">No data</td></tr></tbody></table></div></div>
+<script>
+function l(){fetch('/api/packets?limit=100&filter=all').then(r=>r.json()).then(p=>{document.getElementById('tb').innerHTML=p.length?p.map(x=>{let c='#10b981';if(x.prediction==='High')c='#f43f5e';else if(x.prediction==='Medium')c='#f97316';return`<tr><td style="color:#4f46e5">${(x.timestamp||'').substring(0,16)}</td><td>${x.src_ip||'?'}</td><td>${x.dst_ip||'?'}</td><td>${x.dst_port||0}</td><td>${x.attack_type||x.prediction}</td><td style="color:${c};font-weight:500">${x.prediction}</td></tr>`}).join(''):'<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px">No data</td></tr>'})}
+l();setInterval(l,3000)
+</script></body></html>

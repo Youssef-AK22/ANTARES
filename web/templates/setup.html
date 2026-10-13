@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AINT-RS — Setup</title>
+<style>
+:root{--bg:#f8f9fc;--surface:#fff;--border:#e8e8f0;--text:#1a1a2e;--text2:#64748b;--blue:#4f46e5;--green:#10b981}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:40px}
+.container{max-width:1000px;margin:0 auto}
+h1{font-size:32px;font-weight:800;margin-bottom:8px}
+.sub{color:var(--text2);margin-bottom:32px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:var(--surface);border:2px solid var(--border);border-radius:16px;padding:28px;cursor:pointer;transition:all .2s;text-align:center}
+.card:hover{transform:translateY(-4px);border-color:var(--blue);box-shadow:0 8px 24px rgba(79,70,229,.1)}
+.card.active{border-color:var(--green);background:#f0fdf4}
+.icon{font-size:56px;margin-bottom:16px}
+.name{font-size:20px;font-weight:700;margin-bottom:8px}
+.desc{font-size:13px;color:var(--text2);line-height:1.5}
+.check{display:none;font-size:24px;color:var(--green);margin-top:12px}
+.card.active .check{display:block}
+.msg{margin-top:24px;padding:14px;border-radius:10px;font-size:14px;display:none}
+.msg.ok{background:#ecfdf5;color:var(--green);display:block}
+.btn{display:inline-block;margin-top:24px;padding:12px 28px;background:var(--blue);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{opacity:.9}
+@media(max-width:768px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>⚙️ Welcome to AINT-RS</h1>
+    <div class="sub">Choose the mode that fits your environment. You can change this later in settings.</div>
+
+    <div class="grid">
+        {% for key, info in categories.items() %}
+        <div class="card {% if key == current %}active{% endif %}" data-cat="{{ key }}">
+            <div class="icon">{{ info.icon }}</div>
+            <div class="name">{{ info.name }}</div>
+            <div class="desc">{{ info.description }}</div>
+            <div class="check">✅</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div id="msg" class="msg"></div>
+
+    <a href="/" class="btn">Continue to Dashboard →</a>
+</div>
+
+<script>
+const cards = document.querySelectorAll('.card');
+const msg = document.getElementById('msg');
+
+cards.forEach(card => {
+    card.addEventListener('click', () => {
+        const cat = card.dataset.cat;
+        fetch('/api/set-category', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({category: cat})
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                cards.forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                msg.className = 'msg ok';
+                msg.textContent = `✅ Mode set to ${cat}. Restart the server for full effect.`;
+            }
+        });
+    });
+});
+</script>
+</body>
+</html>

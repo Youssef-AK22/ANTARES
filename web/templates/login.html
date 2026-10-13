@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ANTARES Login</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Audiowide&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#f8f9fc;display:flex;align-items:center;justify-content:center;min-height:100vh}
+.box{background:#fff;border-radius:20px;padding:48px;width:400px;box-shadow:0 8px 40px rgba(0,0,0,0.06);text-align:center}
+.logo{font-size:32px;font-weight:900;margin-bottom:4px;font-family:'Audiowide',cursive;letter-spacing:2px}
+.sub{color:#64748b;font-size:14px;margin-bottom:32px}
+input{width:100%;padding:14px 16px;margin-bottom:12px;background:#f8f9fc;border:1.5px solid #e8e8f0;color:#1a1a2e;border-radius:12px;font-size:14px;outline:none;transition:all .2s}
+input:focus{border-color:#4f46e5;box-shadow:0 0 0 4px rgba(79,70,229,0.1)}
+button{width:100%;padding:14px;background:#4f46e5;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;transition:all .2s}
+button:hover{background:#4338ca;transform:translateY(-1px)}
+.error{background:#ffe4e6;color:#f43f5e;padding:12px;border-radius:10px;margin-bottom:16px;font-size:13px}
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+</style>
+</head>
+<body>
+<div class="box">
+<div class="logo" style="font-size:32px;font-weight:900;font-family:'Audiowide',cursive;letter-spacing:2px"><span style="color:#f43f5e">A</span>NTARES</div>
+<div class="sub">AI NETWORK THREAT ANALYSIS & RESPONSE SYSTEM</div>
+{% if error %}<div class="error">{{ error }}</div>{% endif %}
+<form method="POST">
+<input type="text" name="username" placeholder="Username" required>
+<input type="password" name="password" placeholder="Password" required>
+<button type="submit">Sign In</button>
+</form>
+</div>
+</body>
+</html>

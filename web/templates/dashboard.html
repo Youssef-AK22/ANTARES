@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ANTARES — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Audiowide&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/antares.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="/static/js/theme.js"></script>
+</head>
+<body>
+
+<div class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="logo"><span>A</span>NTARES</div>
+        <nav>
+            <a href="/" class="active">📊 Dashboard</a>
+            <a href="/threats">⚠️ Threats</a>
+            <a href="/ports">🔌 Ports</a>
+            <a href="/logs">📋 Logs</a>
+            <a href="/users">👥 Users</a>
+            <a href="/setup">⚙️ Setup</a>
+        </nav>
+        <div class="footer">
+            {{ session.user }} · <a href="/logout" style="color:var(--danger);text-decoration:none">Logout</a>
+        </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main">
+        <div class="topbar">
+            <h1>📊 Dashboard</h1>
+            <div class="actions">
+                {% if profile %}
+                <span class="badge badge-primary">{{ profile.icon }} {{ profile.name }}</span>
+                {% endif %}
+                <button class="theme-toggle" onclick="toggleTheme()">🌙</button>
+                <button class="btn btn-primary" onclick="location.reload()">🔄 Refresh</button>
+            </div>
+        </div>
+
+        <!-- Stat cards -->
+        <div class="stats-grid">
+            <div class="stat fade-in">
+                <div class="label">Total Packets</div>
+                <div class="value" id="stat-packets">0</div>
+                <div class="sub">Captured since start</div>
+            </div>
+            <div class="stat high fade-in">
+                <div class="label">High Risk</div>
+                <div class="value" id="stat-high">0</div>
+                <div class="sub">Immediate action</div>
+            </div>
+            <div class="stat medium fade-in">
+                <div class="label">Medium Risk</div>
+                <div class="value" id="stat-medium">0</div>
+                <div class="sub">Monitor</div>
+            </div>
+            <div class="stat ok fade-in">
+                <div class="label">Packet Rate</div>
+                <div class="value" id="stat-rate">0</div>
+                <div class="sub">Packets / second</div>
+            </div>
+        </div>
+
+        <!-- Charts + Health -->
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
+            <div class="card">
+                <div class="card-header">
+                    <h3>Traffic Overview</h3>
+                    <span class="badge badge-success">Live</span>
+                </div>
+                <canvas id="trafficChart" height="100"></canvas>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>System Health</h3>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:16px">
+                    <div>
+                        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                            <span style="font-size:13px;color:var(--text-2)">CPU</span>
+                            <span style="font-size:13px;font-weight:700" id="cpu-val">0%</span>
+                        </div>
+                        <div class="progress"><div class="progress-bar ok" id="cpu-bar" style="width:0%"></div></div>
+                    </div>
+                    <div>
+                        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                            <span style="font-size:13px;color:var(--text-2)">RAM</span>
+                            <span style="font-size:13px;font-weight:700" id="ram-val">0%</span>
+                        </div>
+                        <div class="progress"><div class="progress-bar ok" id="ram-bar" style="width:0%"></div></div>
+                    </div>
+                    <div>
+                        <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                            <span style="font-size:13px;color:var(--text-2)">Status</span>
+                            <span style="font-size:13px;font-weight:700" id="mon-status">—</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent activity -->
+        <div class="card">
+            <div class="card-header">
+                <h3>Recent Activity</h3>
+                <a href="/logs" class="btn btn-outline" style="font-size:11px;padding:6px 12px">View All →</a>
+            </div>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Source</th>
+                        <th>Destination</th>
+                        <th>Protocol</th>
+                        <th>Prediction</th>
+                    </tr>
+                </thead>
+                <tbody id="activity-table">
+                    <tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:24px">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<script>
+// Chart setup
+const ctx = document.getElementById('trafficChart').getContext('2d');
+const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: [],
+        datasets: [{
+            label: 'Packets/sec',
+            data: [],
+            borderColor: '#4f46e5',
+            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+            fill: true,
+            tension: 0.4,
+            pointRadius: 0,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { display: false },
+            y: { beginAtZero: true, grid: { color: 'rgba(148, 163, 184, 0.1)' } }
+        }
+    }
+});
+
+const maxPoints = 30;
+
+function updateStats() {
+    fetch('/api/status')
+        .then(r => r.json())
+        .then(d => {
+            const s = d.live_stats || {};
+            document.getElementById('stat-packets').textContent = (s.total_packets || 0).toLocaleString();
+            document.getElementById('stat-high').textContent = s.high_risk || 0;
+            document.getElementById('stat-medium').textContent = s.medium_risk || 0;
+            document.getElementById('stat-rate').textContent = (s.packet_rate || 0).toFixed(1);
+
+            // Update chart
+            chart.data.labels.push('');
+            chart.data.datasets[0].data.push(s.packet_rate || 0);
+            if (chart.data.labels.length > maxPoints) {
+                chart.data.labels.shift();
+                chart.data.datasets[0].data.shift();
+            }
+            chart.update('none');
+
+            // Monitoring status
+            const mon = document.getElementById('mon-status');
+            mon.textContent = d.monitoring ? '● Active' : '● Off';
+            mon.style.color = d.monitoring ? 'var(--success)' : 'var(--danger)';
+        })
+        .catch(() => {});
+}
+
+function updateHealth() {
+    fetch('/api/health')
+        .then(r => r.json())
+        .then(d => {
+            const cpu = d.cpu || 0;
+            const ram = d.ram || 0;
+
+            document.getElementById('cpu-val').textContent = cpu.toFixed(1) + '%';
+            document.getElementById('ram-val').textContent = ram.toFixed(1) + '%';
+
+            const cpuBar = document.getElementById('cpu-bar');
+            const ramBar = document.getElementById('ram-bar');
+            cpuBar.style.width = cpu + '%';
+            ramBar.style.width = ram + '%';
+
+            cpuBar.className = 'progress-bar ' + (cpu > 80 ? 'high' : cpu > 60 ? 'warn' : 'ok');
+            ramBar.className = 'progress-bar ' + (ram > 80 ? 'high' : ram > 60 ? 'warn' : 'ok');
+        })
+        .catch(() => {});
+}
+
+function updateActivity() {
+    fetch('/api/packets?limit=5')
+        .then(r => r.json())
+        .then(rows => {
+            const tbody = document.getElementById('activity-table');
+            if (!rows || rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-3);padding:24px">No activity yet</td></tr>';
+                return;
+            }
+            tbody.innerHTML = rows.map(p => {
+                const risk = (p.prediction || 'Normal').toLowerCase();
+                let badge = 'badge-success';
+                if (risk.includes('high')) badge = 'badge-danger';
+                else if (risk.includes('medium')) badge = 'badge-warning';
+                return `<tr>
+                    <td>${p.timestamp ? new Date(p.timestamp * 1000).toLocaleTimeString() : '—'}</td>
+                    <td>${p.src_ip || '—'}</td>
+                    <td>${p.dst_ip || '—'}</td>
+                    <td>${p.protocol || '—'}</td>
+                    <td><span class="badge ${badge}">${p.prediction || 'Normal'}</span></td>
+                </tr>`;
+            }).join('');
+        })
+        .catch(() => {});
+}
+
+// Initial
+updateStats();
+updateHealth();
+updateActivity();
+
+// Refresh intervals
+setInterval(updateStats, 2000);
+setInterval(updateHealth, 3000);
+setInterval(updateActivity, 5000);
+</script>
+
+</body>
+</html>

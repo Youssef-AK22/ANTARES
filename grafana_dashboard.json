@@ -1,0 +1,56 @@
+{
+  "title": "SENTINEL-X Security Monitor",
+  "panels": [
+    {
+      "title": "Packets Captured",
+      "type": "stat",
+      "targets": [{"expr": "sentinel_packets_total"}],
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4}
+    },
+    {
+      "title": "Threats Detected",
+      "type": "stat",
+      "targets": [{"expr": "sentinel_threats_total"}],
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}}}
+    },
+    {
+      "title": "High Risk Threats",
+      "type": "stat",
+      "targets": [{"expr": "sentinel_high_risk"}],
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "fieldConfig": {"defaults": {"color": {"mode": "thresholds", "steps": [{"value": 0, "color": "green"}, {"value": 1, "color": "red"}]}}}
+    },
+    {
+      "title": "Packet Rate",
+      "type": "gauge",
+      "targets": [{"expr": "sentinel_packet_rate"}],
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4}
+    },
+    {
+      "title": "CPU Usage",
+      "type": "gauge",
+      "targets": [{"expr": "sentinel_cpu_percent"}],
+      "gridPos": {"x": 0, "y": 4, "w": 8, "h": 6}
+    },
+    {
+      "title": "RAM Usage",
+      "type": "gauge",
+      "targets": [{"expr": "sentinel_ram_percent"}],
+      "gridPos": {"x": 8, "y": 4, "w": 8, "h": 6}
+    },
+    {
+      "title": "Temperature",
+      "type": "gauge",
+      "targets": [{"expr": "sentinel_temperature"}],
+      "gridPos": {"x": 16, "y": 4, "w": 8, "h": 6},
+      "fieldConfig": {"defaults": {"unit": "celsius"}}
+    },
+    {
+      "title": "Threat Rate (per second)",
+      "type": "graph",
+      "targets": [{"expr": "rate(sentinel_threats_total[1m])"}],
+      "gridPos": {"x": 0, "y": 10, "w": 24, "h": 8}
+    }
+  ]
+}

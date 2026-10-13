@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+*.egg-info/
+
+# Large models (stored in GitHub Releases)
+*.joblib
+*.pkl
+*.h5
+*.pb
+*.onnx
+models/
+!models/*.py
+!models/*.json
+
+# Data
+data/
+*.db
+*.db-wal
+*.db-shm
+*.csv
+*.csv.gz
+
+# Backups & logs
+backups/
+logs/
+*.tar.gz
+*.zip
+
+# Config
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp

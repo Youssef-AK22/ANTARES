@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ANTARES - Ports</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Audiowide&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+:root{--bg:#f8f9fc;--surface:#fff;--border:#e8e8f0;--text:#1a1a2e;--text2:#64748b;--blue:#4f46e5;--green:#10b981;--red:#f43f5e;--orange:#f97316}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex}
+.sidebar{width:240px;background:#fff;border-right:1px solid #e8e8f0;padding:24px 16px;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.sidebar .logo{font-size:30px;font-weight:900;margin-bottom:20px;padding:0 8px;font-family:'Audiowide',cursive;letter-spacing:2px}
+.sidebar a{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;color:var(--text2);text-decoration:none;font-size:14px;font-weight:600}
+.sidebar a:hover,.sidebar a.active{background:#f1f5f9;color:var(--blue)}
+.sidebar a.active{background:#eef2ff;font-weight:600}
+.main{flex:1;padding:24px 28px;max-width:900px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.topbar h1{font-size:22px;font-weight:700}
+.top-actions{display:flex;gap:8px}
+.btn{padding:9px 16px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:all .2s}
+.btn-blue{background:var(--blue);color:#fff}.btn-green{background:var(--green);color:#000}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text)}
+.msg{padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:12px;display:none}
+.msg-ok{background:#ecfdf5;color:var(--green);display:block}.msg-err{background:#ffe4e6;color:var(--red);display:block}
+.scan-bar{display:flex;align-items:center;gap:10px;margin-bottom:20px;padding:14px 16px;background:var(--surface);border-radius:12px;border:1px solid var(--border);flex-wrap:wrap}
+.scan-bar input{padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;outline:none}
+.scan-bar input:focus{border-color:var(--blue)}.scan-bar span{font-size:12px;color:var(--text2)}.scan-status{font-size:11px;color:var(--blue)}
+.port-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-radius:14px;border:1px solid var(--border);padding:14px 18px;margin-bottom:8px;transition:all .3s}
+.port-row.open{border-left:4px solid var(--green)}.port-row.blocked{border-left:4px solid var(--orange);background:#fffbf5}
+.port-row.closed{border-left:4px solid #d1d5db}.port-row.scanned{border-left:4px solid var(--blue)}
+.port-info h4{font-size:14px;font-weight:600}
+.port-info span{font-size:11px;color:var(--text2)}
+.port-action{display:flex;align-items:center;gap:12px}
+.port-status{font-size:11px;font-weight:700;padding:5px 12px;border-radius:6px;text-transform:uppercase;letter-spacing:.5px;min-width:70px;text-align:center}
+.tag-open{background:#ecfdf5;color:var(--green)}.tag-blocked{background:#fff7ed;color:var(--orange)}.tag-closed{background:#f1f5f9;color:#94a3b8}
+.toggle-btn{width:48px;height:26px;background:#d1d5db;border-radius:26px;cursor:pointer;position:relative;border:none;outline:none;transition:all .3s}
+.toggle-btn:before{content:"";position:absolute;height:20px;width:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:all .3s}
+.toggle-btn.active{background:var(--green)}.toggle-btn.active:before{transform:translateX(22px)}
+.toggle-btn.blocked{background:var(--orange)}.toggle-btn.blocked:before{transform:translateX(22px)}
+.remove-btn{background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;padding:2px 6px;border-radius:4px}
+@media(max-width:768px){.sidebar{display:none}}
+</style>
+</head>
+<body>
+<div class="sidebar">
+<div class="logo" style="font-size:30px;font-weight:900;font-family:'Audiowide',cursive;letter-spacing:2px"><span style="color:#f43f5e">A</span>NTARES</div>
+<a href="/">📊 Dashboard</a>
+<a href="/threats">⚠️ Threats</a>
+<a href="/ports" class="active">🔌 Ports</a>
+<a href="/logs">📋 Logs</a>
+<a href="/users">👥 Users</a>
+<div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--border);font-size:12px;color:var(--text2)">{{session.user}} · <a href="/logout" style="color:var(--red)">Logout</a></div>
+</div>
+<div class="main">
+<div class="topbar"><h1>🔌 Port Control</h1><div class="top-actions"><button class="btn btn-blue" onclick="scanRange()">🔍 Scan 1-1000</button><button class="btn btn-green" onclick="load()">🔄 Refresh</button></div></div>
+<div id="msg"></div>
+<div class="scan-bar">
+<span>🔍</span><input type="number" id="scanPort" placeholder="Port" min="1" max="65535" style="width:100px"><button class="btn btn-blue" onclick="scanOne()">Scan</button>
+<span>or</span><input type="text" id="addPort" placeholder="Add port" style="width:120px"><button class="btn btn-outline" onclick="addCustom()">+ Add</button>
+<span class="scan-status" id="scanStatus"></span>
+</div>
+<div id="list"></div>
+</div>
+<script>
+const SVC={21:'FTP',22:'SSH',23:'Telnet',25:'SMTP',53:'DNS',80:'HTTP',110:'POP3',143:'IMAP',443:'HTTPS',445:'SMB',993:'IMAPS',995:'POP3S',3306:'MySQL',3389:'RDP',8080:'HTTP-Alt',5000:'ANTARES'};
+let customPorts=[],scannedPorts=[];
+function msg(t,e){const el=document.getElementById('msg');el.className='msg '+(e||'msg-ok');el.textContent=t;setTimeout(()=>el.className='msg',2500)}
+
+function toggle(port,btn){
+    const row=btn.closest('.port-row'),tag=row.querySelector('.port-status');
+    if(btn.classList.contains('blocked')){
+        // BLOCKED -> OPEN
+        btn.classList.remove('blocked');btn.classList.add('active');
+        row.className='port-row open';tag.textContent='OPEN';tag.className='port-status tag-open';
+        fetch('/api/open-port',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({port:port})});
+        msg('🔓 Port '+port+' OPENED');
+    }else if(btn.classList.contains('active')){
+        // OPEN -> BLOCKED
+        btn.classList.remove('active');btn.classList.add('blocked');
+        row.className='port-row blocked';tag.textContent='BLOCKED';tag.className='port-status tag-blocked';
+        fetch('/api/close-port',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({port:port})});
+        msg('🔒 Port '+port+' BLOCKED');
+    }else{
+        // CLOSED -> OPEN
+        btn.classList.add('active');
+        row.className='port-row open';tag.textContent='OPEN';tag.className='port-status tag-open';
+        fetch('/api/open-port',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({port:port})});
+        msg('🔓 Port '+port+' OPENED');
+    }
+}
+
+function scanOne(){
+    const port=document.getElementById('scanPort').value;
+    if(!port||port<1||port>65535)return msg('Enter valid port','msg-err');
+    document.getElementById('scanStatus').textContent='Scanning...';
+    fetch('/api/scan-one?port='+port).then(r=>r.json()).then(d=>{
+        document.getElementById('scanStatus').textContent='';
+        if(d.found){scannedPorts.push(parseInt(port));customPorts.push(parseInt(port));load();msg('✅ Port '+port+' OPEN');}
+        else{msg('❌ Port '+port+' not responding','msg-err');}
+    });
+}
+function scanRange(){
+    document.getElementById('scanStatus').textContent='Scanning 1-1000...';
+    msg('🔍 Scanning... (~30 sec)');
+    fetch('/api/scan-range').then(r=>r.json()).then(d=>{
+        document.getElementById('scanStatus').textContent='';
+        scannedPorts=[...new Set([...scannedPorts,...d.open_ports])];
+        customPorts=[...new Set([...customPorts,...d.open_ports])];
+        msg('✅ Found '+d.open_ports.length+' open ports');load();
+    });
+}
+function addCustom(){const port=document.getElementById('addPort').value;if(!port)return;customPorts.push(parseInt(port));document.getElementById('addPort').value='';load();}
+function removePort(port){customPorts=customPorts.filter(p=>p!=port);scannedPorts=scannedPorts.filter(p=>p!=port);load();}
+
+function load(){
+    fetch('/api/scan-ports').then(r=>r.json()).then(data=>{
+        const stdPorts=Object.keys(data).map(Number);
+        const allPorts=[...new Set([...stdPorts,...customPorts])].sort((a,b)=>a-b);
+        document.getElementById('list').innerHTML=allPorts.map(p=>{
+            const name=SVC[p]||'Port '+p,s=data[p]||'closed';
+            const isBlocked=s==='blocked',isOpen=s==='open',isScanned=scannedPorts.includes(p),isCustom=customPorts.includes(p)&&!stdPorts.includes(p);
+            let rowClass='closed',tagText='CLOSED',tagClass='tag-closed',btnClass='';
+            if(isBlocked){rowClass='blocked';tagText='BLOCKED';tagClass='tag-blocked';btnClass='blocked'}
+            else if(isOpen){rowClass='open';tagText='OPEN';tagClass='tag-open';btnClass='active'}
+            return `<div class="port-row ${rowClass} ${isScanned?'scanned':''}">
+                <div class="port-info"><h4>${isCustom?'🆕 ':''}${isScanned?'🔍 ':''}Port ${p} — ${name}</h4></div>
+                <div class="port-action">${isCustom?'<button class="remove-btn" onclick="removePort('+p+')">✕</button>':''}
+                    <span class="port-status ${tagClass}">${tagText}</span>
+                    <button class="toggle-btn ${btnClass}" onclick="toggle(${p},this)"></button>
+                </div>
+            </div>`;
+        }).join('');
+    });
+}
+load();
+</script>
+</body>
+</html>

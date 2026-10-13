@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ANTARES | Unified Dashboard</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;600&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#0a0a0f;color:#e0e0e0;min-height:100vh}
+.topbar{background:rgba(15,18,30,0.9);border-bottom:1px solid rgba(0,255,255,0.1);padding:12px 20px;display:flex;justify-content:space-between;align-items:center}
+.topbar h1{font-family:'Orbitron',monospace;font-size:18px;background:linear-gradient(135deg,#00ffff,#ff0080);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:2px}
+.topbar a{color:#00ffff;text-decoration:none;font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:16px;max-width:1600px;margin:0 auto}
+.panel{background:rgba(15,18,30,0.9);border:1px solid rgba(0,255,255,0.1);border-radius:12px;overflow:hidden}
+.panel-header{padding:10px 16px;background:rgba(0,255,255,0.05);font-size:12px;font-weight:600;letter-spacing:1px;color:#00ffff;text-transform:uppercase}
+.panel-body{padding:12px}
+.panel iframe{width:100%;height:300px;border:none}
+.full{grid-column:1/-1}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px;max-width:1600px;margin:0 auto}
+.stat-card{background:rgba(15,18,30,0.9);border:1px solid rgba(0,255,255,0.1);border-radius:12px;padding:16px;text-align:center}
+.stat-card .val{font-family:'Orbitron',monospace;font-size:28px;color:#00ffff;text-shadow:0 0 20px rgba(0,255,255,0.3)}
+.stat-card .lbl{font-size:10px;color:rgba(0,255,255,0.5);text-transform:uppercase;letter-spacing:2px;margin-top:4px}
+.nav{display:flex;gap:4px;padding:16px 16px 0 16px;max-width:1600px;margin:0 auto}
+.nav a{color:rgba(0,255,255,0.5);text-decoration:none;padding:8px 16px;border-radius:8px;font-size:12px;transition:all .3s}
+.nav a:hover,.nav a.active{background:rgba(0,255,255,0.08);color:#00ffff}
+</style>
+</head>
+<body>
+<div class="topbar">
+<h1>ANTARES UNIFIED COMMAND</h1>
+<div style="display:flex;align-items:center;gap:16px"><span style="color:rgba(0,255,255,0.5);font-size:11px">{{session.user}}</span><a href="/logout">LOGOUT</a></div>
+</div>
+
+<div class="nav">
+<a href="/">📊 Main</a><a href="/threats">⚠️ Threats</a><a href="/ports">🔌 Ports</a><a href="/logs">📋 Logs</a><a href="/users">👥 Users</a><a href="/unified" class="active">📈 Analytics</a>
+</div>
+
+<div class="stats" id="liveStats">
+<div class="stat-card"><div class="val" id="tp">0</div><div class="lbl">Packets</div></div>
+<div class="stat-card"><div class="val" id="th" style="color:#ff3366">0</div><div class="lbl">Threats</div></div>
+<div class="stat-card"><div class="val" id="hr" style="color:#ff3366">0</div><div class="lbl">High Risk</div></div>
+<div class="stat-card"><div class="val" id="pr" style="color:#00ff88">0</div><div class="lbl">Rate/s</div></div>
+</div>
+
+<div class="grid">
+<div class="panel"><div class="panel-header">📊 Live Packet Rate</div><div class="panel-body"><iframe src="http://localhost:3000/d-solo/antares/antares-security-monitor?orgId=1&panelId=4&theme=dark" width="100%" height="280"></iframe></div></div>
+<div class="panel"><div class="panel-header">🔥 Threats Detected</div><div class="panel-body"><iframe src="http://localhost:3000/d-solo/antares/antares-security-monitor?orgId=1&panelId=2&theme=dark" width="100%" height="280"></iframe></div></div>
+<div class="panel"><div class="panel-header">💻 CPU Usage</div><div class="panel-body"><iframe src="http://localhost:3000/d-solo/antares/antares-security-monitor?orgId=1&panelId=5&theme=dark" width="100%" height="280"></iframe></div></div>
+<div class="panel"><div class="panel-header">🧠 RAM Usage</div><div class="panel-body"><iframe src="http://localhost:3000/d-solo/antares/antares-security-monitor?orgId=1&panelId=6&theme=dark" width="100%" height="280"></iframe></div></div>
+<div class="panel full"><div class="panel-header">📈 Threat History</div><div class="panel-body"><iframe src="http://localhost:3000/d-solo/antares/antares-security-monitor?orgId=1&panelId=8&theme=dark" width="100%" height="350"></iframe></div></div>
+</div>
+
+<script>
+function updateStats(){fetch('/api/status').then(r=>r.json()).then(d=>{const s=d.live_stats||{};document.getElementById('tp').textContent=s.total_packets||0;document.getElementById('th').textContent=s.suspicious_packets||0;document.getElementById('hr').textContent=s.high_risk||0;document.getElementById('pr').textContent=(s.packet_rate||0).toFixed(1)})}
+updateStats();setInterval(updateStats,3000)
+</script>
+</body>
+</html>

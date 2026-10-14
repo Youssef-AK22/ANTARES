@@ -1,0 +1,53 @@
+{
+  "test_number": 5,
+  "test_time": "2026-10-14 16:45:21",
+  "tests": [
+    {
+      "name": "Server Running",
+      "passed": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "Admin Login",
+      "passed": true,
+      "detail": "Login successful"
+    },
+    {
+      "name": "Dashboard Access",
+      "passed": true,
+      "detail": "Dashboard loads"
+    },
+    {
+      "name": "Packet Capture Active",
+      "passed": true,
+      "detail": "59 packets captured"
+    },
+    {
+      "name": "AI Model Active",
+      "passed": true,
+      "detail": "59 packets analyzed"
+    },
+    {
+      "name": "Port Status API",
+      "passed": true,
+      "detail": "8 ports monitored"
+    },
+    {
+      "name": "User Management API",
+      "passed": true,
+      "detail": "Users API working"
+    },
+    {
+      "name": "CSV Export",
+      "passed": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "System Resources",
+      "passed": true,
+      "detail": "CPU:0.0% RAM:14.0% Temp:0\u00b0C Disk:80.2%"
+    }
+  ],
+  "passed": 9,
+  "failed": 0
+}

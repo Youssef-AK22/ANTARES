@@ -24,3 +24,11 @@ ports:
 system:
   name: ANTARES
   version: 2.0.0
+
+autoblock:
+  enabled: true
+  threshold: 0.75
+  dry_run: false
+  whitelist:
+    - "127.0.0.1"
+    - "::1"

@@ -1,4 +1,5 @@
 """Packet capture engine - sniffs network, analyzes with AI, logs results"""
+from utils.autoblock import autoblocker
 from scapy.all import sniff, IP
 import threading, time, queue
 from datetime import datetime
@@ -31,35 +32,45 @@ def process(pkt):
         f = predictor.extract(pkt)
         if not f: return
         risk, conf, at, solution, severity = predictor.predict(f)
-        
+
         with _lock:
             _stats['total_packets'] += 1
             if risk != "Normal":
                 _stats['suspicious_packets'] += 1
                 if risk == "High": _stats['high_risk'] += 1
                 elif risk == "Medium": _stats['medium_risk'] += 1
-        
+
         dp = f.get('dst_port', 0)
         record(dp, risk)
-        
+
         pa = ""
         if risk == "High" and dp in {22, 23, 445, 3389, 3306, 1433}:
             if not is_closed(dp):
                 close_port(dp, f"Auto: {at}")
                 pa = "port_closed"
                 db.close_port_log(dp, f"Auto: {at}")
-        
+
+        # ============= AUTO-BLOCK =============
+        if risk == "High" and pkt.haslayer(IP):
+            src_ip = pkt[IP].src
+            autoblocker.process({
+                'src_ip': src_ip,
+                'prediction': at,
+                'risk': risk,
+                'confidence': conf,
+            })
+        # ======================================
+
         info = {'src_ip': pkt[IP].src, 'dst_ip': pkt[IP].dst, 'src_port': f.get('src_port', 0),
                 'dst_port': dp, 'protocol': str(f.get('protocol', '')), 'length': f.get('length', 0),
-                'prediction': risk, 'confidence': conf, 'attack_type': at, 'solution': solution, 'severity': severity,
+                'prediction': risk, 'confidence': conf, 'attack_type': at, 'severity': severity,
                 'port_action': pa, 'timestamp': datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
         _q.put(info)
         if risk != "Normal":
             _threats.append(info)
             if len(_threats) > 100: _threats = _threats[-100:]
-            log.info(f"⚠ {risk} | {pkt[IP].src} → {pkt[IP].dst}:{dp} | {at}")
+            log.info(f"⚠ {risk} | {pkt[IP].src} → {pkt[IP].dst}:{dp} | {at} | conf={conf:.2f}")
     except: pass
-
 def _worker():
     batch = []
     while not _stop.is_set():

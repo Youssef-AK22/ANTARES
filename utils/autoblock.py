@@ -23,8 +23,6 @@ DEFAULT_WHITELIST = {
     "10.0.0.0/8",        # Private range
     "172.16.0.0/12",     # Private range
     "192.168.0.0/16",    # Private range
-    "10.174.97.0/24",    # Your current network
-    "192.168.1.0/24",    # Your home network
 }
 
 # Track recent blocks to avoid duplicates

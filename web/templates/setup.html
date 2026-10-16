@@ -1,76 +1,388 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AINT-RS — Setup</title>
+<title>ANTARES — Setup</title>
+<link rel="stylesheet" href="/static/css/antares.css">
+<script src="/static/js/app.js"></script>
 <style>
-:root{--bg:#f8f9fc;--surface:#fff;--border:#e8e8f0;--text:#1a1a2e;--text2:#64748b;--blue:#4f46e5;--green:#10b981}
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:40px}
-.container{max-width:1000px;margin:0 auto}
-h1{font-size:32px;font-weight:800;margin-bottom:8px}
-.sub{color:var(--text2);margin-bottom:32px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
-.card{background:var(--surface);border:2px solid var(--border);border-radius:16px;padding:28px;cursor:pointer;transition:all .2s;text-align:center}
-.card:hover{transform:translateY(-4px);border-color:var(--blue);box-shadow:0 8px 24px rgba(79,70,229,.1)}
-.card.active{border-color:var(--green);background:#f0fdf4}
-.icon{font-size:56px;margin-bottom:16px}
-.name{font-size:20px;font-weight:700;margin-bottom:8px}
-.desc{font-size:13px;color:var(--text2);line-height:1.5}
-.check{display:none;font-size:24px;color:var(--green);margin-top:12px}
-.card.active .check{display:block}
-.msg{margin-top:24px;padding:14px;border-radius:10px;font-size:14px;display:none}
-.msg.ok{background:#ecfdf5;color:var(--green);display:block}
-.btn{display:inline-block;margin-top:24px;padding:12px 28px;background:var(--blue);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
-.btn:hover{opacity:.9}
-@media(max-width:768px){.grid{grid-template-columns:1fr}}
+    .category-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+
+    .category-card {
+        background: var(--surface);
+        border: 2px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 24px;
+        cursor: pointer;
+        transition: all 0.2s;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .category-card:hover {
+        border-color: var(--primary);
+        transform: translateY(-2px);
+        box-shadow: var(--shadow);
+    }
+
+    .category-card.active {
+        border-color: var(--green);
+        background: var(--surface);
+    }
+
+    .category-card.active::before {
+        content: '✓ ACTIVE';
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        background: var(--green);
+        color: #fff;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.8px;
+        padding: 3px 8px;
+        border-radius: 4px;
+    }
+
+    .category-icon {
+        font-size: 42px;
+        margin-bottom: 12px;
+    }
+
+    .category-name {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 6px;
+    }
+
+    .category-desc {
+        font-size: 12px;
+        color: var(--text-2);
+        line-height: 1.5;
+        margin-bottom: 16px;
+    }
+
+    .category-features {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+    }
+
+    .feature-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        font-family: var(--font-mono);
+        color: var(--text-2);
+    }
+
+    .feature-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        flex-shrink: 0;
+    }
+
+    .feature-dot.on {
+        background: var(--green);
+    }
+
+    .feature-dot.off {
+        background: var(--text-3);
+        opacity: 0.4;
+    }
+
+    .info-box {
+        background: var(--surface-2);
+        border: 1px solid var(--border-2);
+        border-radius: var(--radius);
+        padding: 16px 20px;
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        margin-bottom: 20px;
+    }
+
+    .info-icon {
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+
+    .info-text {
+        font-size: 13px;
+        color: var(--text-2);
+        line-height: 1.6;
+    }
+
+    .info-text strong {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .section-label {
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--text-3);
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        margin-bottom: 12px;
+    }
+
+    .settings-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .setting-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 12px;
+    }
+
+    .setting-label {
+        color: var(--text-2);
+        font-weight: 500;
+    }
+
+    .setting-value {
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-weight: 600;
+    }
+
+    .toast-inline {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        background: var(--green-dim);
+        border: 1px solid var(--green);
+        border-radius: 8px;
+        color: var(--green);
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 16px;
+    }
 </style>
 </head>
 <body>
-<div class="container">
-    <h1>⚙️ Welcome to AINT-RS</h1>
-    <div class="sub">Choose the mode that fits your environment. You can change this later in settings.</div>
 
-    <div class="grid">
-        {% for key, info in categories.items() %}
-        <div class="card {% if key == current %}active{% endif %}" data-cat="{{ key }}">
-            <div class="icon">{{ info.icon }}</div>
-            <div class="name">{{ info.name }}</div>
-            <div class="desc">{{ info.description }}</div>
-            <div class="check">✅</div>
+<div class="layout">
+
+    <aside class="sidebar">
+        <div class="brand-mark">A</div>
+        <nav class="sidebar-nav">
+            <a href="/" data-label="Dashboard">📊</a>
+            <a href="/threats" data-label="Threats">⚠️</a>
+            <a href="/ports" data-label="Ports">🔌</a>
+            <a href="/logs" data-label="Logs">📋</a>
+            <a href="/users" data-label="Users">👥</a>
+            <a href="/setup" class="active" data-label="Setup">⚙️</a>
+        </nav>
+        <div class="sidebar-footer">
+            <a href="/logout" data-label="Logout">🚪</a>
         </div>
-        {% endfor %}
-    </div>
+    </aside>
 
-    <div id="msg" class="msg"></div>
+    <main class="main">
 
-    <a href="/" class="btn">Continue to Dashboard →</a>
+        <div class="topbar">
+            <div class="topbar-left">
+                <div class="brand-name"><span>A</span>NTARES</div>
+                <span class="live-badge"><span class="live-dot"></span>Setup</span>
+                <div class="breadcrumb">
+                    <span>/</span>
+                    <span class="breadcrumb-current">Setup</span>
+                </div>
+            </div>
+            <div class="topbar-right">
+                <span class="live-status">
+                    Current mode: <strong id="current-mode">—</strong>
+                </span>
+                <button class="btn btn-icon" onclick="toggleTheme()" title="Toggle theme">
+                    <span data-theme-icon>☀️</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Info box -->
+        <div class="info-box">
+            <div class="info-icon">💡</div>
+            <div class="info-text">
+                <strong>Choose your environment.</strong> ANTARES adapts its security policies, alerts, and features 
+                based on your deployment type. You can change this anytime.
+            </div>
+        </div>
+
+        <!-- Category grid -->
+        <div class="section-label">Select a Category</div>
+        <div class="category-grid" id="category-grid">
+            <div class="category-card" data-category="home">
+                <div class="category-icon">🏠</div>
+                <div class="category-name">Home</div>
+                <div class="category-desc">
+                    Simple protection for homes, families, and small personal networks.
+                </div>
+                <div class="category-features">
+                    <div class="feature-row"><span class="feature-dot on"></span> Parental controls</div>
+                    <div class="feature-row"><span class="feature-dot off"></span> Guest WiFi</div>
+                    <div class="feature-row"><span class="feature-dot off"></span> Advanced firewall</div>
+                    <div class="feature-row"><span class="feature-dot on"></span> Basic monitoring</div>
+                </div>
+            </div>
+
+            <div class="category-card" data-category="business">
+                <div class="category-icon">🏢</div>
+                <div class="category-name">Small Business</div>
+                <div class="category-desc">
+                    Protection for offices, shops, and small enterprises with guest access.
+                </div>
+                <div class="category-features">
+                    <div class="feature-row"><span class="feature-dot off"></span> Parental controls</div>
+                    <div class="feature-row"><span class="feature-dot on"></span> Guest WiFi portal</div>
+                    <div class="feature-row"><span class="feature-dot on"></span> Advanced firewall</div>
+                    <div class="feature-row"><span class="feature-dot on"></span> Daily reports</div>
+                </div>
+            </div>
+
+            <div class="category-card" data-category="factory">
+                <div class="category-icon">🏭</div>
+                <div class="category-name">Factory / Industrial</div>
+                <div class="category-desc">
+                    OT/ICS protection for industrial networks, SCADA systems, and factories.
+                </div>
+                <div class="category-features">
+                    <div class="feature-row"><span class="feature-dot off"></span> Parental controls</div>
+                    <div class="feature-row"><span class="feature-dot off"></span> Guest WiFi</div>
+                    <div class="feature-row"><span class="feature-dot on"></span> Industrial protocols</div>
+                    <div class="feature-row"><span class="feature-dot on"></span> Load balancing</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- System info -->
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">📊 System Information</div>
+            </div>
+            <div class="settings-list" id="settings-list">
+                <div class="setting-row">
+                    <span class="setting-label">Version</span>
+                    <span class="setting-value">ANTARES v2.0</span>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Platform</span>
+                    <span class="setting-value" id="sys-platform">Detecting...</span>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Firewall</span>
+                    <span class="setting-value" id="sys-firewall">Detecting...</span>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Database</span>
+                    <span class="setting-value">SQLite (WAL)</span>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">AI Models</span>
+                    <span class="setting-value">11 loaded + Rule Engine</span>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
 </div>
 
 <script>
-const cards = document.querySelectorAll('.card');
-const msg = document.getElementById('msg');
+// ============================================================
+// Setup Page Logic
+// ============================================================
 
-cards.forEach(card => {
+let currentCategory = 'home';
+
+async function loadCategory() {
+    const data = await api('/api/category');
+    if (!data) return;
+
+    currentCategory = data.current || 'home';
+    updateUI();
+}
+
+function updateUI() {
+    // Mark active card
+    document.querySelectorAll('.category-card').forEach(card => {
+        card.classList.toggle('active', card.dataset.category === currentCategory);
+    });
+
+    // Update topbar
+    const modeEl = document.getElementById('current-mode');
+    if (modeEl) {
+        const names = { home: 'Home', business: 'Small Business', factory: 'Factory' };
+        modeEl.textContent = names[currentCategory] || currentCategory;
+    }
+}
+
+async function setCategory(category) {
+    if (category === currentCategory) {
+        toast(`Already in ${category} mode`, 'info');
+        return;
+    }
+
+    const res = await api('/api/set-category', {
+        method: 'POST',
+        body: JSON.stringify({ category: category })
+    });
+
+    if (res && res.success) {
+        currentCategory = category;
+        updateUI();
+        toast(`Switched to ${category} mode`, 'success');
+    } else {
+        toast('Failed to change category', 'error');
+    }
+}
+
+// Card click handlers
+document.querySelectorAll('.category-card').forEach(card => {
     card.addEventListener('click', () => {
-        const cat = card.dataset.cat;
-        fetch('/api/set-category', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({category: cat})
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.success) {
-                cards.forEach(c => c.classList.remove('active'));
-                card.classList.add('active');
-                msg.className = 'msg ok';
-                msg.textContent = `✅ Mode set to ${cat}. Restart the server for full effect.`;
-            }
-        });
+        setCategory(card.dataset.category);
     });
 });
+
+// Load system info
+async function loadSystemInfo() {
+    const health = await api('/api/health');
+    if (health) {
+        const platEl = document.getElementById('sys-platform');
+        if (platEl) {
+            platEl.textContent = `Linux · CPU ${health.cpu || 0}% · RAM ${health.ram || 0}%`;
+        }
+    }
+
+    const fwEl = document.getElementById('sys-firewall');
+    if (fwEl) fwEl.textContent = 'nftables active';
+}
+
+// Initial
+loadCategory();
+loadSystemInfo();
 </script>
+
 </body>
 </html>

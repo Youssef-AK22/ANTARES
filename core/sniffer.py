@@ -12,6 +12,7 @@ from core.predictor import predictor
 from core.database import DB
 from utils.port_manager import close_port, is_closed
 from utils.logger import get_logger
+from utils.shield import analyze as shield_analyze, evaluate_ai
 from utils.correlation import correlator
 from utils.autoblock import autoblocker
 
@@ -83,6 +84,35 @@ def process(pkt):
             
         risk, conf, at, solution, severity = predictor.predict(f)
 
+        # ─── SHIELD: MAXIMUM rule layer (always on) ───
+        _sr, _sat = shield_analyze(
+            pkt[IP].src,
+            f.get('dst_port', 0),
+            f.get('tcp_flags', ''),
+            f.get('protocol', 0),
+        )
+        if _sr:
+            # Shield verdict wins over AI's "Normal"
+            if _sr == "High" or risk == "Normal":
+                risk = _sr
+                at = _sat
+                conf = 1.0 if _sr == "High" else max(conf, 0.6)
+                severity = _sr if _sr in ("High", "Medium", "Low") else "Medium"
+                solution = "Shield: block source IP"
+
+        # ─── SHIELD: AI override (any signal above threshold = alert) ───
+        try:
+            _ai_prob = (1.0 - float(conf)) if at == "Normal" else float(conf)
+            _new = evaluate_ai(_ai_prob, risk, float(conf))
+            if _new != risk:
+                risk = _new
+                if at == "Normal":
+                    at = "AI Suspicious"
+                severity = _new if _new in ("High", "Medium", "Low") else severity
+        except Exception as _e:
+            pass
+
+
         # 1. Update Stats
         with _lock:
             _stats['total_packets'] += 1
@@ -100,6 +130,20 @@ def process(pkt):
         correlated_event = correlator.process(pkt[IP].src, dp)
         if correlated_event:
             log.warning(f"🚨 CORRELATED EVENT: {correlated_event['type']} from {correlated_event['ip']} — {correlated_event['details']}")
+            _q.put({
+                'src_ip': correlated_event['ip'],
+                'dst_ip': 'multiple',
+                'src_port': 0,
+                'dst_port': 0,
+                'protocol': 'TCP',
+                'length': 0,
+                'prediction': 'High',
+                'confidence': 1.0,
+                'attack_type': correlated_event['type'],
+                'severity': 'High',
+                'port_action': '',
+                'timestamp': datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            })
 
         # 3. Automatic Port Closing (if targeted dangerous port)
         pa = ""

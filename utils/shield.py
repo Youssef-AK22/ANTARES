@@ -43,8 +43,14 @@ def _is_lan(ip):
     return ip.startswith(LAN_PREFIXES)
 
 def _prune(dq, now):
-    while dq and now - dq[0] > WINDOW:
-        dq.popleft()
+    """Prune old entries. Handles both float deques and (value, time) tuple deques."""
+    while dq:
+        first = dq[0]
+        t = first[1] if isinstance(first, tuple) else first
+        if now - t > WINDOW:
+            dq.popleft()
+        else:
+            break
     return dq
 
 def analyze(src_ip, dst_port, tcp_flags, protocol):

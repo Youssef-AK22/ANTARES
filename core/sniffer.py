@@ -84,13 +84,17 @@ def process(pkt):
             
         risk, conf, at, solution, severity = predictor.predict(f)
 
-        # ─── SHIELD: MAXIMUM rule layer (always on) ───
-        _sr, _sat = shield_analyze(
-            pkt[IP].src,
-            f.get('dst_port', 0),
-            f.get('tcp_flags', ''),
-            f.get('protocol', 0),
-        )
+        # ─── SHIELD: MAXIMUM rule layer (always on, defensive) ───
+        _sr, _sat = None, None
+        try:
+            _sr, _sat = shield_analyze(
+                pkt[IP].src,
+                f.get('dst_port', 0),
+                f.get('tcp_flags', ''),
+                f.get('protocol', 0),
+            )
+        except Exception as _se:
+            log.debug(f"shield analyze failed: {_se}")
         if _sr:
             # Shield verdict wins over AI's "Normal"
             if _sr == "High" or risk == "Normal":

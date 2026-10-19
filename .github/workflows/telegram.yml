@@ -1,0 +1,27 @@
+name: Telegram Team Notifications
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  push:
+    branches: [ "main", "essam/main", "youssef/main" ]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Telegram Message
+        run: |
+          if [ "${{ github.event_name }}" == "issue_comment" ]; then
+            MSG="💬 New comment by ${{ github.actor }} on PR/Issue #${{ github.event.issue.number }}: ${{ github.event.comment.body }}"
+          elif [ "${{ github.event_name }}" == "pull_request_review_comment" ]; then
+            MSG="💬 New code review by ${{ github.actor }} on PR #${{ github.event.pull_request.number }}: ${{ github.event.comment.body }}"
+          elif [ "${{ github.event_name }}" == "push" ]; then
+            MSG="🚀 New code pushed by ${{ github.actor }} to ${{ github.ref_name }}. Commit: ${{ github.event.head_commit.message }}"
+          fi
+          
+          curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
+            -d chat_id="${{ secrets.TELEGRAM_CHAT_ID }}" \
+            -d text="$MSG" > /dev/null

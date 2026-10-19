@@ -172,24 +172,33 @@ class AutoBlocker:
         prediction = packet_data.get("prediction", "Normal")
         risk = packet_data.get("risk", "None")
         score = float(packet_data.get("confidence", 0.0))
+        dst_port = packet_data.get("dst_port", 0)
 
         if risk != "High":
-            self.stats["skipped_low_score"] += 1
             return
 
-        should, reason = self.should_block(ip, score, risk)
+        # PORT GUARD: Don't block traffic destined for common web/DNS ports
+        # (This prevents blocking your own PC when it browses the internet)
+        if dst_port in {80, 443, 53, 123, 993, 995}:
+            return
 
-        if should:
-            self.block(ip, f"{prediction} ({score:.2f})")
-        else:
-            if reason == "whitelisted":
-                self.stats["skipped_whitelist"] += 1
-            elif reason == "cooldown":
-                self.stats["skipped_cooldown"] += 1
-            elif reason == "already_blocked":
-                self.stats["skipped_already_blocked"] += 1
-            elif reason == "low_score":
-                self.stats["skipped_low_score"] += 1
+        # STRIKE SYSTEM: Needs 3 hits in 10 seconds to trigger a block
+        now = time.time()
+        if not hasattr(self, 'strikes'):
+            self.strikes = {}
+            self.strike_time = {}
+
+        if ip in self.strike_time and now - self.strike_time[ip] > 10:
+            self.strikes[ip] = 0  # Reset if outside 10s window
+
+        self.strikes[ip] = self.strikes.get(ip, 0) + 1
+        self.strike_time[ip] = now
+
+        if self.strikes[ip] >= 3:
+            should, reason = self.should_block(ip, score, risk)
+            if should:
+                self.block(ip, f"{prediction} ({score:.2f})")
+                self.strikes[ip] = 0  # Reset after blocking
 
     def get_stats(self):
         return dict(self.stats)

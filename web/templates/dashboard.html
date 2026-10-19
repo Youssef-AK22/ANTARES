@@ -328,5 +328,15 @@ setInterval(refreshStats, 2000);
 setInterval(loadEvents, 5000);
 </script>
 
+<script>
+function runVulnScan(){const b=event.target;b.disabled=true;const o=b.textContent;b.textContent="Scanning…";
+fetch('/api/vuln-scan').then(r=>r.json()).then(d=>{b.disabled=false;b.textContent=o;
+if(d.error){alert("Scan error: "+d.error);return;}
+if(!d.hosts.length){alert("No open ports on "+d.target);return;}
+let m=`✅ ${d.hosts.length} host(s) on ${d.target}\n\n`;
+d.hosts.forEach(h=>{m+=h.ip+"\n";h.ports.forEach(p=>{m+=`  • ${p.port}/tcp  ${p.service}  ${p.product} ${p.version}\n`;});m+="\n";});
+alert(m);}).catch(e=>{b.disabled=false;b.textContent=o;alert("Request failed: "+e);});}
+</script>
+
 </body>
 </html>

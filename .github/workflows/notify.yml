@@ -1,0 +1,26 @@
+name: Team Push Notifications
+
+on:
+  push:
+    branches:
+      - main
+      - youssef/main
+      - essam/main
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send to Telegram Group
+        uses: appleboy/telegram-action@master
+        with:
+          to: ${{ secrets.TELEGRAM_CHAT_ID }}
+          token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          message: |
+            🚀 New Code Pushed to ANTARES!
+            
+            👤 Who: ${{ github.actor }}
+            🌿 Branch: ${{ github.ref_name }}
+            📝 Message: ${{ github.event.head_commit.message }}
+            
+            🔗 View changes: ${{ github.event.head_commit.url }}

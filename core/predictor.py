@@ -30,36 +30,35 @@ class ThreatPredictor:
         self.ok = False
 
     def load(self):
-        """Load all available AI models"""
+        """Load all available AI models (order taken from meta_stacker)."""
         model_dir = "models"
-        model_files = {
-            "rf": ["rf.joblib", "random_forest.joblib"],
-            "xgb": ["xgb.joblib", "xgboost.joblib"],
-            "lgb": ["lgb.joblib"],
-            "cat": ["cat.joblib"],
-            "gb": ["gb.joblib", "gradient_boosting.joblib"],
-            "et": ["et.joblib"],
-            "mlp": ["mlp.joblib"],
-            "svm": ["svm.joblib"],
-            "sgd": ["sgd.joblib"],
-            "lr": ["lr.joblib"],
-            "knn": ["knn.joblib"],
-            "dt": ["dt.joblib"],
-        }
+
+        meta_path = os.path.join(model_dir, "meta_stacker.joblib")
+        model_order = []
+        if os.path.exists(meta_path):
+            try:
+                meta = joblib.load(meta_path)
+                model_order = meta.get("order", []) or []
+            except Exception as e:
+                log.warning(f"Failed to read meta_stacker order: {str(e)[:60]}")
+
+        if not model_order:
+            model_order = ["rf","xgb","lgb","cat","et","mlp","svm","lr",
+                           "dt","knn","ridge","sgd","ada","bag","hgb","gb",
+                           "nb","qda"]
 
         loaded = 0
-        for name, filenames in model_files.items():
-            for fn in filenames:
-                path = os.path.join(model_dir, fn)
-                if os.path.exists(path):
-                    try:
-                        self.models[name] = joblib.load(path)
-                        loaded += 1
-                        break
-                    except Exception as e:
-                        log.warning(f"Failed to load {fn}: {str(e)[:60]}")
+        for name in model_order:
+            path = os.path.join(model_dir, f"{name}.joblib")
+            if not os.path.exists(path):
+                log.warning(f"Missing model file: {path} (vote will be 0.5)")
+                continue
+            try:
+                self.models[name] = joblib.load(path)
+                loaded += 1
+            except Exception as e:
+                log.warning(f"Failed to load {name}.joblib: {str(e)[:60]}")
 
-        # Load scaler
         scaler_path = os.path.join(model_dir, "scaler.joblib")
         if os.path.exists(scaler_path):
             try:
@@ -68,15 +67,8 @@ class ThreatPredictor:
                 log.warning(f"Failed to load scaler: {str(e)[:60]}")
 
         self.ok = loaded >= 3
-        if self.ok:
-            log.info(f"🧠 {loaded} AI models loaded + Rule Engine")
-        else:
-            log.info("⚠️ Using Rule Engine only")
-
-        # Load stacking meta-model if available
         stacker.load()
-
-        return True
+        log.info(f"Loaded {loaded}/{len(model_order)} models")
 
     def extract(self, pkt):
         """Extract features from a Scapy packet."""

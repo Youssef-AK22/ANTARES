@@ -93,13 +93,19 @@ class StackingMetaModel:
         if self.meta_model is None:
             return float(np.mean(votes)) if votes else 0.5
         try:
-            X = np.array(votes).reshape(1, -1)
+            n_expected = len(self.model_order) if self.model_order else len(votes)
+            v = list(votes)
+            if len(v) < n_expected:
+                v = v + [0.5] * (n_expected - len(v))
+            elif len(v) > n_expected:
+                v = v[:n_expected]
+            X = np.array(v).reshape(1, -1)
             prob = self.meta_model.predict_proba(X)[0, 1]
             return float(prob)
         except Exception as e:
             log.warning(f"Meta prediction failed: {e}")
             return float(np.mean(votes)) if votes else 0.5
-
+    
     def get_weights(self):
         if self.meta_model is None:
             return None

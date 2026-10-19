@@ -49,6 +49,7 @@
                     <span data-theme-icon>☀️</span>
                 </button>
                 <button class="btn" onclick="location.reload()">Refresh</button>
+                <button class="btn btn-outline" onclick="runVulnScan()">🛡️ Scan Network</button>
             </div>
         </div>
 
@@ -125,7 +126,8 @@
                     <button class="active" data-tab="all" onclick="switchEventTab('all')">All events</button>
                     <button data-tab="threats" onclick="switchEventTab('threats')">Threats</button>
                     <button data-tab="ports" onclick="switchEventTab('ports')">Ports</button>
-                    <button data-tab="users" onclick="switchEventTab('users')">Users</button>
+                    
+        <button data-tab="users" onclick="switchEventTab('users')">Users</button>
                 </div>
 
                 <div class="events-list" id="events-list">

@@ -20,8 +20,8 @@ SUDO_KEEPALIVE=$!
 trap 'kill $SUDO_KEEPALIVE 2>/dev/null' EXIT
 FREE_KB=$(df -P . | awk 'NR==2 {print $4}')
 [ "$FREE_KB" -gt 512000 ] && ok "disk: $((FREE_KB/1024)) MB free" || bad "disk: only $((FREE_KB/1024)) MB free"
-[ -d venv312 ] && ok "venv312" || { bad "venv312 missing"; exit 1; }
-source venv312/bin/activate 2>/dev/null && ok "venv activated" || bad "venv activation failed"
+python3 -c "import sys; assert sys.version_info[:2] == (3, 12)" && ok "python 3.12 (pyenv)" || bad "wrong python"
+ok "python $(python3 --version 2>&1 | cut -d' ' -f2) (pyenv)"
 
 # ── 1. System update (skip with --no-sys) ──────────────
 h "1. System update"

@@ -1,26 +1,37 @@
-name: Team Push Notifications
+name: Team Notifications
 
 on:
   push:
-    branches:
-      - main
-      - youssef/main
-      - essam/main
+    branches: [main, youssef/main, essam/main]
+  pull_request:
+    types: [opened, reopened]
 
 jobs:
   notify:
     runs-on: ubuntu-latest
     steps:
-      - name: Send to Telegram Group
+      - name: Send Push Notification
+        if: github.event_name == 'push'
         uses: appleboy/telegram-action@master
         with:
           to: ${{ secrets.TELEGRAM_CHAT_ID }}
           token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           message: |
-            🚀 New Code Pushed to ANTARES!
-            
+            🚀 New Code Pushed!
             👤 Who: ${{ github.actor }}
             🌿 Branch: ${{ github.ref_name }}
             📝 Message: ${{ github.event.head_commit.message }}
-            
-            🔗 View changes: ${{ github.event.head_commit.url }}
+            🔗 ${{ github.event.head_commit.url }}
+
+      - name: Send Pull Request Notification
+        if: github.event_name == 'pull_request'
+        uses: appleboy/telegram-action@master
+        with:
+          to: ${{ secrets.TELEGRAM_CHAT_ID }}
+          token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          message: |
+            🚨 Pull Request Opened!
+            👤 By: ${{ github.actor }}
+            📦 Title: ${{ github.event.pull_request.title }}
+            🌿 Branch: ${{ github.event.pull_request.head.ref }} -> main
+            🔗 Review here: ${{ github.event.pull_request.html_url }}

@@ -20,19 +20,16 @@
     }
 
     .port-row:last-child { border-bottom: none; }
-
     .port-row:hover { background: var(--surface-2); }
 
     .port-row.blocked {
         border-left: 3px solid var(--red);
         background: rgba(248, 81, 73, 0.04);
     }
-
     .port-row.open {
         border-left: 3px solid var(--green);
         background: rgba(63, 185, 80, 0.04);
     }
-
     .port-row.closed {
         border-left: 3px solid transparent;
     }
@@ -64,7 +61,7 @@
         font-family: var(--font-mono);
     }
 
-    /* Custom toggle switch */
+    /* Toggle Switch */
     .switch {
         position: relative;
         display: inline-block;
@@ -73,11 +70,7 @@
         flex-shrink: 0;
     }
 
-    .switch input {
-        opacity: 0;
-        width: 0;
-        height: 0;
-    }
+    .switch input { opacity: 0; width: 0; height: 0; }
 
     .switch-slider {
         position: absolute;
@@ -100,18 +93,9 @@
         transition: 0.3s;
     }
 
-    .switch input:checked + .switch-slider {
-        background: var(--green);
-    }
-
-    .switch input:checked + .switch-slider::before {
-        transform: translateX(20px);
-    }
-
-    .switch input:disabled + .switch-slider {
-        opacity: 0.5;
-        cursor: not-allowed;
-    }
+    .switch input:checked + .switch-slider { background: var(--green); }
+    .switch input:checked + .switch-slider::before { transform: translateX(20px); }
+    .switch input:disabled + .switch-slider { opacity: 0.5; cursor: not-allowed; }
 
     .scan-bar {
         display: flex;
@@ -120,7 +104,7 @@
         flex-wrap: wrap;
     }
 
-    .scan-bar input {
+    .scan-bar input, .scan-bar select {
         background: var(--bg);
         border: 1px solid var(--border-2);
         border-radius: 8px;
@@ -130,10 +114,12 @@
         font-size: 13px;
         outline: none;
         height: 34px;
-        width: 140px;
     }
 
-    .scan-bar input:focus {
+    .scan-bar input { width: 140px; }
+    .scan-bar select { width: 240px; cursor: pointer; }
+
+    .scan-bar input:focus, .scan-bar select:focus {
         border-color: var(--primary);
         box-shadow: 0 0 0 3px var(--primary-dim);
     }
@@ -147,9 +133,7 @@
         margin-left: auto;
     }
 
-    .scan-status.active {
-        color: var(--primary);
-    }
+    .scan-status.active { color: var(--primary); }
 
     .empty-state {
         padding: 60px 20px;
@@ -167,7 +151,6 @@
 <body>
 
 <div class="layout">
-
     <aside class="sidebar">
         <div class="brand-mark">A</div>
         <nav class="sidebar-nav">
@@ -184,7 +167,6 @@
     </aside>
 
     <main class="main">
-
         <div class="topbar">
             <div class="topbar-left">
                 <div class="brand-name"><span>A</span>NTARES</div>
@@ -208,8 +190,15 @@
         <!-- Scan / Add bar -->
         <div class="card" style="margin-bottom: 16px; padding: 14px 20px;">
             <div class="scan-bar">
-                <button class="btn btn-primary" onclick="scanRange()">
-                    🔍 Scan 1-1000
+                
+                <select id="scan-range-select">
+                    <option value="well-known">Well-known Ports (0 – 1023)</option>
+                    <option value="registered">Registered Ports (1024 – 49151)</option>
+                    <option value="dynamic">Dynamic Ports (49152 – 65535)</option>
+                    <option value="all">All Ports (0 – 65535)</option>
+                </select>
+                <button class="btn btn-primary" onclick="scanSelectedRange()">
+                    🔍 Scan Range
                 </button>
 
                 <span style="color: var(--text-3);">|</span>
@@ -235,9 +224,7 @@
                 </div>
             </div>
         </div>
-
     </main>
-
 </div>
 
 <script>
@@ -270,7 +257,6 @@ async function loadPorts() {
     const status = await api('/api/scan-ports');
     if (!status) return;
 
-    // Merge with custom ports
     const allPorts = new Set([
         ...Object.keys(status).map(Number),
         ...customPorts,
@@ -337,7 +323,6 @@ async function togglePort(port, checkbox) {
     const badge = row.querySelector('.badge');
     const wasBlocked = checkbox.checked;
 
-    // Disable during request
     checkbox.disabled = true;
 
     const endpoint = wasBlocked ? '/api/close-port' : '/api/open-port';
@@ -397,14 +382,39 @@ async function scanOne() {
     input.value = '';
 }
 
-async function scanRange() {
+async function scanSelectedRange() {
+    const select = document.getElementById('scan-range-select');
+    const range = select.value;
     const status = document.getElementById('scan-status');
+
+    let start = 0, end = 1023;
+    let label = '';
+
+    if (range === 'well-known') {
+        start = 0; end = 1023;
+        label = '0-1023 (Well-known)';
+    } else if (range === 'registered') {
+        start = 1024; end = 49151;
+        label = '1024-49151 (Registered)';
+    } else if (range === 'dynamic') {
+        start = 49152; end = 65535;
+        label = '49152-65535 (Dynamic)';
+    } else if (range === 'all') {
+        start = 0; end = 65535;
+        label = 'all 65,535 ports';
+        
+        // Confirmation for ALL ports
+        if (!confirm('Are you sure you want to scan ALL 65,535 ports?\n\nThis might take approximately 15-30 minutes depending on system resources.')) {
+            return;
+        }
+    }
+
     status.className = 'scan-status active';
-    status.textContent = 'Scanning 1-1000 (30 seconds)...';
+    status.textContent = `Scanning ${label}...`;
+    toast(`Scanning ${label}...`, 'info');
 
-    toast('Scanning ports 1-1000...', 'info');
-
-    const res = await api('/api/scan-range');
+    // Send dynamic range to backend
+    const res = await api(`/api/scan-range?start=${start}&end=${end}`);
 
     status.className = 'scan-status';
     status.textContent = '';
@@ -438,10 +448,7 @@ function addCustom() {
     toast(`Port ${port} added to monitoring`, 'success');
 }
 
-// Initial load
 loadPorts();
-
-// Refresh every 10 seconds
 setInterval(loadPorts, 10000);
 </script>
 

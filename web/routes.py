@@ -243,20 +243,47 @@ def api_scan_one():
 @app.route('/api/scan-range')
 @login_required
 def api_scan_range():
-    import socket, threading
+    import socket
+    import threading
+    
+    try:
+        start = int(request.args.get('start', 1))
+        end = int(request.args.get('end', 1000))
+    except ValueError:
+        return jsonify({'error': 'Invalid start or end parameter'}), 400
+
+    # Ensure valid port ranges (0 to 65535)
+    start = max(0, min(start, 65535))
+    end = max(0, min(end, 65535))
+    
     open_ports = []
     lock = threading.Lock()
+    
     def check(p):
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.settimeout(0.3)
+        sock.settimeout(0.1) # 100ms timeout for fast scanning
         if sock.connect_ex(('127.0.0.1', p)) == 0:
-            with lock: open_ports.append(p)
+            with lock:
+                open_ports.append(p)
         sock.close()
-    threads = [threading.Thread(target=check, args=(p,)) for p in range(1, 1001)]
-    for t in threads: t.start()
-    for t in threads: t.join(timeout=1)
+        
+    threads = []
+    for p in range(start, end + 1):
+        t = threading.Thread(target=check, args=(p,))
+        threads.append(t)
+        t.start()
+        
+        # Limit to 500 concurrent threads so the server doesn't crash
+        if len(threads) >= 500:
+            for t in threads:
+                t.join()
+            threads = []
+            
+    # Join any remaining threads
+    for t in threads:
+        t.join()
+        
     return jsonify({'open_ports': sorted(open_ports)})
-
 @app.route('/api/block-ip-firewall', methods=['POST'])
 @login_required
 def api_block_ip_firewall():
@@ -309,3 +336,41 @@ def api_category():
         'current': category_manager.category,
         'profile': category_manager.get_profile(),
     })
+@app.route('/api/update-user', methods=['POST'])
+@login_required
+def api_update_user():
+    import hashlib
+    d = request.json
+    user_id = d.get('user_id')
+    new_password = d.get('new_password')
+    new_role = d.get('new_role')
+    auth_password = d.get('auth_password')
+
+    if not user_id or not auth_password:
+        return jsonify({'success': False, 'message': 'Missing required fields'}), 400
+
+    # 1. Verify the password of the currently logged-in user
+    current_username = session.get('user')
+    current_user_db = db.verify_user(current_username, auth_password)
+    
+    if not current_user_db:
+        return jsonify({'success': False, 'message': 'Incorrect password. Authorization denied.'}), 401
+
+    # 2. Perform the update
+    try:
+        conn = db.conn
+        cursor = conn.cursor()
+        
+        # Update role
+        if new_role:
+            cursor.execute("UPDATE users SET role = ? WHERE id = ?", (new_role, user_id))
+            
+        # Update password if provided
+        if new_password and len(new_password) > 0:
+            new_hash = hashlib.sha256(new_password.encode()).hexdigest()
+            cursor.execute("UPDATE users SET password_hash = ? WHERE id = ?", (new_hash, user_id))
+            
+        conn.commit()
+        return jsonify({'success': True, 'message': 'User updated successfully'})
+    except Exception as e:
+        return jsonify({'success': False, 'message': str(e)}), 500

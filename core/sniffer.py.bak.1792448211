@@ -1,0 +1,195 @@
+"""
+Packet Sniffer — Captures traffic, extracts features, runs AI prediction,
+auto-blocks high-risk IPs, and correlates threat events.
+"""
+import time
+import threading
+import queue
+import datetime
+from scapy.all import sniff, IP
+
+from core.predictor import predictor
+from core.database import DB
+from utils.port_manager import close_port, is_closed
+from utils.logger import get_logger
+from utils.correlation import correlator
+from utils.autoblock import autoblocker
+
+log = get_logger("sniffer")
+db = DB()
+
+_active = False
+_stop = threading.Event()
+_q = queue.Queue()
+_threats = []
+_stats = {
+    'total_packets': 0,
+    'suspicious_packets': 0,
+    'high_risk': 0,
+    'medium_risk': 0,
+    'start_time': time.time(),
+    'packet_rate': 0.0
+}
+_lock = threading.Lock()
+
+
+def record(port, pred):
+    """Hook for port manager stats if needed."""
+    pass
+
+
+def _worker():
+    """Background thread to insert packets into the database safely."""
+    while not _stop.is_set():
+        try:
+            item = _q.get(timeout=1)
+            # You can batch this or log individually
+            db.log(item) 
+            _q.task_done()
+        except queue.Empty:
+            continue
+        except Exception as e:
+            log.error(f"DB Worker error: {e}")
+
+
+def get_default_interface():
+    """Auto-detect the active network interface."""
+    import subprocess
+    try:
+        result = subprocess.run(
+            ["ip", "route", "get", "8.8.8.8"],
+            capture_output=True, text=True
+        )
+        parts = result.stdout.split()
+        if "dev" in parts:
+            return parts[parts.index("dev") + 1]
+    except Exception:
+        pass
+    from scapy.arch import get_if_list
+    for iface in get_if_list():
+        if iface != "lo":
+            return iface
+    return "eth0"
+
+
+def process(pkt):
+    """Called for every single packet captured by Scapy."""
+    if not pkt.haslayer(IP): 
+        return
+    try:
+        f = predictor.extract(pkt)
+        if not f: 
+            return
+            
+        risk, conf, at, solution, severity = predictor.predict(f)
+
+        # 1. Update Stats
+        with _lock:
+            _stats['total_packets'] += 1
+            if risk != "Normal":
+                _stats['suspicious_packets'] += 1
+                if risk == "High": 
+                    _stats['high_risk'] += 1
+                elif risk == "Medium": 
+                    _stats['medium_risk'] += 1
+
+        dp = f.get('dst_port', 0)
+        record(dp, risk)
+
+        # 2. Threat Correlation
+        correlated_event = correlator.process(pkt[IP].src, dp)
+        if correlated_event:
+            log.warning(f"🚨 CORRELATED EVENT: {correlated_event['type']} from {correlated_event['ip']} — {correlated_event['details']}")
+
+        # 3. Automatic Port Closing (if targeted dangerous port)
+        pa = ""
+        if risk == "High" and dp in {22, 23, 445, 3389, 3306, 1433}:
+            if not is_closed(dp):
+                close_port(dp, f"Auto: {at}")
+                pa = "port_closed"
+                db.close_port_log(dp, f"Auto: {at}")
+
+        # 4. Auto-Block (if High risk)
+        if risk == "High" and pkt.haslayer(IP):
+            src_ip = pkt[IP].src
+            autoblocker.process({
+                'src_ip': src_ip,
+                'prediction': at,
+                'risk': risk,
+                'confidence': conf,
+            })
+
+        # 5. Queue for Database
+        info = {
+            'src_ip': pkt[IP].src, 
+            'dst_ip': pkt[IP].dst, 
+            'src_port': f.get('src_port', 0),
+            'dst_port': dp, 
+            'protocol': str(f.get('protocol', '')), 
+            'length': f.get('length', 0),
+            'prediction': risk, 
+            'confidence': conf, 
+            'attack_type': at, 
+            'severity': severity,
+            'port_action': pa, 
+            'timestamp': datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        }
+        _q.put(info)
+
+        # 6. Keep in memory for Dashboard
+        if risk != "Normal":
+            _threats.append(info)
+            if len(_threats) > 100: 
+                _threats = _threats[-100:]
+            
+            # Only print HIGH risk to log to avoid spam
+            if risk == "High":
+                log.warning(f"⚠ HIGH | {pkt[IP].src} → {pkt[IP].dst}:{dp} | {at} | conf={conf:.2f}")
+
+    except Exception as e:
+        pass
+
+
+def start():
+    global _active, _stop
+    if _active: 
+        return
+    _active = True
+    _stop.clear()
+    
+    # Start DB background worker
+    threading.Thread(target=_worker, daemon=True).start()
+    
+    # Start Sniffer
+    iface = get_default_interface()
+    log.info(f"📡 Capturing on interface: {iface}")
+    
+    def sniff_thread():
+        sniff(iface=iface, prn=process, store=0, stop_filter=lambda x: _stop.is_set())
+    
+    threading.Thread(target=sniff_thread, daemon=True).start()
+    
+    # Load AI Models
+    predictor.load()
+
+
+def stop():
+    global _active
+    _active = False
+    _stop.set()
+
+
+def running():
+    return _active
+
+
+def get_stats():
+    with _lock:
+        e = time.time() - _stats['start_time']
+        if e > 0: 
+            _stats['packet_rate'] = _stats['total_packets'] / e
+        return _stats.copy()
+
+
+def get_recent(n=10):
+    return _threats[-n:]

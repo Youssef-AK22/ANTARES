@@ -1,17 +1,22 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ANTARES — Live Stream</title>
-<link rel="stylesheet" href="/static/css/antares.css">
-<script src="/static/js/app.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ANTARES — Live Stream</title>
+    
+    <!-- Stylesheets & Scripts -->
+    <link rel="stylesheet" href="/static/css/antares.css">
+    <script src="/static/js/app.js"></script>
+    <!-- Chart.js for live graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
 <div class="layout">
-
-    <!-- Icon Sidebar -->
+    <!-- ========================================================
+         SIDEBAR NAVIGATION
+    ======================================================== -->
     <aside class="sidebar">
         <div class="brand-mark">A</div>
         <nav class="sidebar-nav">
@@ -27,10 +32,12 @@
         </div>
     </aside>
 
-    <!-- Main -->
+    <!-- ========================================================
+         MAIN CONTENT
+    ======================================================== -->
     <main class="main">
 
-        <!-- Topbar -->
+        <!-- TOPBAR -->
         <div class="topbar">
             <div class="topbar-left">
                 <div class="brand-name"><span>A</span>NTARES</div>
@@ -52,9 +59,10 @@
             </div>
         </div>
 
-        <!-- Top Grid -->
+        <!-- TOP GRID (Chart + Stats) -->
         <div class="grid-top">
-
+            
+            <!-- Real-time Chart Card -->
             <div class="card">
                 <div class="card-header">
                     <div>
@@ -62,24 +70,15 @@
                         <div class="card-meta">Live traffic analysis</div>
                     </div>
                     <div class="tabs-inline" id="time-tabs">
-                        <button class="active" data-tab="5min" onclick="switchTab('time-tabs','5min')">Last 5 min</button>
-                        <button data-tab="1h" onclick="switchTab('time-tabs','1h')">Last hour</button>
-                        <button data-tab="today" onclick="switchTab('time-tabs','today')">Today</button>
+                        <button class="active" data-tab="live" onclick="switchTab('time-tabs','live')">Live</button>
                     </div>
                 </div>
-
-                <div class="chart-area">
-                    <div class="dot-grid"></div>
-                    <div class="chart-overlay">
-                        <div class="chart-placeholder">
-                            [ Real-time traffic visualization ]
-                            <br><br>
-                            <span style="font-size:11px">Port Scan · DDoS · SSH Brute Force · SQL Injection</span>
-                        </div>
-                    </div>
+                <div class="chart-area" style="padding: 16px; position: relative;">
+                    <canvas id="liveTrafficChart"></canvas>
                 </div>
             </div>
 
+            <!-- Stats Card -->
             <div class="card">
                 <div class="big-stat">
                     <div class="big-stat-label">Packets captured</div>
@@ -114,20 +113,19 @@
                     </div>
                 </div>
             </div>
-
         </div>
 
-        <!-- Bottom Grid -->
+        <!-- BOTTOM GRID (Events + Detail Panel) -->
         <div class="grid-bottom">
-
+            
+            <!-- Events List Card -->
             <div class="card">
                 <div class="tabs" id="event-tabs">
-                    <button class="active" data-tab="all" onclick="switchEventTab('all')">All events</button>
-                    <button data-tab="threats" onclick="switchEventTab('threats')">Threats</button>
-                    <button data-tab="ports" onclick="switchEventTab('ports')">Ports</button>
-                    <button data-tab="users" onclick="switchEventTab('users')">Users</button>
+                    <button class="active" data-tab="all" onclick="setFilter('all')">All events</button>
+                    <button data-tab="threats" onclick="setFilter('threats')">Threats</button>
+                    <button data-tab="ports" onclick="setFilter('ports')">Ports</button>
+                    <button data-tab="users" onclick="setFilter('users')">Users</button>
                 </div>
-
                 <div class="events-list" id="events-list">
                     <div class="event-row" style="padding: 40px 12px; text-align: center; color: var(--text-3);">
                         Loading events...
@@ -135,7 +133,8 @@
                 </div>
             </div>
 
-            <div class="card" id="detail-panel">
+            <!-- Threat Detail Card -->
+            <div class="card">
                 <div class="detail-header">
                     <span class="badge badge-takeover">● Threat in progress</span>
                     <span class="detail-time">started recently</span>
@@ -185,93 +184,154 @@
                     </div>
                 </div>
             </div>
-
         </div>
-
     </main>
-
 </div>
 
+<!-- ========================================================
+     JAVASCRIPT LOGIC
+======================================================== -->
 <script>
-// ============================================================
-// Live Dashboard Logic
-// ============================================================
+// --- Global Variables ---
+let chartInstance = null;
+let allEvents = [];
+let currentFilter = 'all';
+const MAX_CHART_POINTS = 30;
 
-let currentEventFilter = 'all';
-let cachedEvents = [];
+// --------------------------------------------------------
+// 1. CHART.JS SETUP
+// --------------------------------------------------------
+function initChart() {
+    const ctx = document.getElementById('liveTrafficChart').getContext('2d');
+    
+    // Get theme colors
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+    const textColor = isDark ? '#8b949e' : '#475569';
 
-// ---------- Stats refresh ----------
+    chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: Array(MAX_CHART_POINTS).fill(''),
+            datasets: [{
+                label: 'Packets / min',
+                data: Array(MAX_CHART_POINTS).fill(0),
+                borderColor: '#58a6ff', // Primary blue
+                backgroundColor: 'rgba(88, 166, 255, 0.1)',
+                borderWidth: 2,
+                tension: 0.4, // Smooth curves
+                fill: true,
+                pointRadius: 0 // No dots, just the line
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 0 }, // Instant update for live feel
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { display: false }, // Hide X axis
+                y: {
+                    beginAtZero: true,
+                    grid: { color: gridColor, drawBorder: false },
+                    ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 10 } }
+                }
+            }
+        }
+    });
+}
+
+// Update chart colors when theme changes
+const originalToggleTheme = window.toggleTheme;
+window.toggleTheme = function() {
+    originalToggleTheme();
+    if (chartInstance) {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        chartInstance.options.scales.y.grid.color = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+        chartInstance.options.scales.y.ticks.color = isDark ? '#8b949e' : '#475569';
+        chartInstance.update();
+    }
+};
+
+// --------------------------------------------------------
+// 2. FETCH STATS & UPDATE CHART
+// --------------------------------------------------------
 async function refreshStats() {
     const data = await api('/api/status');
     if (!data || !data.live_stats) return;
 
     const s = data.live_stats;
+    const currentRate = Math.round((s.packet_rate || 0) * 60);
 
-    const totalEl = document.getElementById('stat-total');
-    if (totalEl) animateNumber(totalEl, s.total_packets || 0);
+    // Update DOM elements
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    
+    animateNumber(document.getElementById('stat-total'), s.total_packets || 0);
+    setText('packet-rate', currentRate);
+    setText('stat-high', s.high_risk || 0);
+    setText('stat-medium', s.medium_risk || 0);
+    setText('stat-suspicious', s.suspicious_packets || 0);
 
-    const rateEl = document.getElementById('packet-rate');
-    if (rateEl) rateEl.textContent = Math.round((s.packet_rate || 0) * 60);
+    // Calculate Risk %
+    const total = s.total_packets || 1;
+    const risk = Math.round(((s.suspicious_packets || 0) / total) * 100);
+    setText('stat-risk', risk + '%');
 
-    const highEl = document.getElementById('stat-high');
-    if (highEl) highEl.textContent = s.high_risk || 0;
-
-    const medEl = document.getElementById('stat-medium');
-    if (medEl) medEl.textContent = s.medium_risk || 0;
-
-    const suspEl = document.getElementById('stat-suspicious');
-    if (suspEl) suspEl.textContent = s.suspicious_packets || 0;
-
-    const riskEl = document.getElementById('stat-risk');
-    if (riskEl) {
-        const total = s.total_packets || 1;
-        const risk = Math.round(((s.suspicious_packets || 0) / total) * 100);
-        riskEl.textContent = risk + '%';
+    // Push data to Chart
+    if (chartInstance) {
+        chartInstance.data.datasets[0].data.push(currentRate);
+        chartInstance.data.datasets[0].data.shift(); // Remove oldest point
+        chartInstance.update();
     }
 }
 
-// ---------- Fetch events ----------
+// --------------------------------------------------------
+// 3. FETCH EVENTS & FILTER
+// --------------------------------------------------------
 async function loadEvents() {
     const rows = await api('/api/packets?limit=100');
     if (!rows || !Array.isArray(rows)) return;
-
-    cachedEvents = rows;
+    allEvents = rows;
     renderEvents();
 }
 
-// ---------- Filter + render ----------
+function setFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll('#event-tabs button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === filter);
+    });
+    renderEvents();
+}
+
 function renderEvents() {
     const list = document.getElementById('events-list');
     if (!list) return;
 
-    let filtered = cachedEvents;
+    let filtered = allEvents;
 
-    if (currentEventFilter === 'threats') {
-        filtered = cachedEvents.filter(p => {
+    // Filter Logic
+    if (currentFilter === 'threats') {
+        filtered = allEvents.filter(p => {
             const sev = (p.severity || '').toLowerCase();
             const pred = (p.prediction || '').toLowerCase();
-            return sev === 'high' || sev === 'medium' ||
-                   pred.includes('high') || pred.includes('medium');
+            return sev === 'high' || sev === 'medium' || pred.includes('high') || pred.includes('medium');
         });
-    } else if (currentEventFilter === 'ports') {
-        filtered = cachedEvents.filter(p => {
+    } else if (currentFilter === 'ports') {
+        filtered = allEvents.filter(p => {
             const type = (p.attack_type || '').toLowerCase();
             return type.includes('port') || type.includes('scan') || type.includes('syn');
         });
-    } else if (currentEventFilter === 'users') {
-        filtered = cachedEvents.filter(p => {
+    } else if (currentFilter === 'users') {
+        filtered = allEvents.filter(p => {
             const type = (p.attack_type || '').toLowerCase();
-            return type.includes('ssh') || type.includes('brute') ||
-                   type.includes('ftp') || type.includes('rdp');
+            return type.includes('ssh') || type.includes('brute') || type.includes('ftp') || type.includes('rdp');
         });
     }
 
-    filtered = filtered.slice(0, 15);
+    filtered = filtered.slice(0, 15); // Show latest 15
 
     if (filtered.length === 0) {
-        list.innerHTML = `<div class="event-row" style="padding: 40px 12px; text-align: center; color: var(--text-3);">
-            No events match "${currentEventFilter}"
-        </div>`;
+        list.innerHTML = `<div class="event-row" style="padding: 40px 12px; text-align: center; color: var(--text-3);">No events match "${currentFilter}"</div>`;
         return;
     }
 
@@ -283,50 +343,126 @@ function renderEvents() {
         let badgeClass = 'badge-normal';
         let typeLabel = 'Normal';
         if (pred.toLowerCase().includes('high') || severity === 'high') {
-            badgeClass = 'badge-takeover';
-            typeLabel = 'High';
+            badgeClass = 'badge-takeover'; typeLabel = 'High';
         } else if (pred.toLowerCase().includes('medium') || severity === 'medium') {
-            badgeClass = 'badge-held';
-            typeLabel = 'Medium';
+            badgeClass = 'badge-held'; typeLabel = 'Medium';
         }
 
-        const name = p.attack_type || 'Traffic';
-        const desc = `${p.src_ip || '?'} → ${p.dst_ip || '?'}:${p.dst_port || '?'}`;
-        const conf = p.confidence ? `${Math.round(p.confidence * 100)}%` : '';
-
         return `
-            <div class="event-row" onclick="selectEvent(this)">
-                <span class="event-time">${time}</span>
+	<div class="event-row" onclick="openThreatModal(${p.id})">                <span class="event-time">${time}</span>
                 <span class="event-type">${pred}</span>
-                <span class="event-name">${name}</span>
-                <span class="event-desc">${desc}</span>
-                <span class="event-count">${conf}</span>
+                <span class="event-name">${p.attack_type || 'Traffic'}</span>
+                <span class="event-desc">${p.src_ip || '?'} → ${p.dst_ip || '?'}:${p.dst_port || '?'}</span>
+                <span class="event-count">${p.confidence ? Math.round(p.confidence * 100) + '%' : ''}</span>
                 <span class="badge ${badgeClass}">${typeLabel}</span>
             </div>
         `;
     }).join('');
 }
 
-// ---------- Tab switch (event tabs) ----------
-function switchEventTab(tab) {
-    currentEventFilter = tab;
+// --------------------------------------------------------
+// 5. THREAT DETAIL MODAL
+// --------------------------------------------------------
+function openThreatModal(id) {
+    const data = allEvents.find(e => e.id === id);
+    if (!data) return;
 
-    // Update active state
-    document.querySelectorAll('#event-tabs button').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === tab);
-    });
+    // Populate text fields
+    document.getElementById('modal-attack').textContent = data.attack_type || 'Unknown Traffic';
+    document.getElementById('modal-src').textContent = data.src_ip || '—';
+    document.getElementById('modal-dst').textContent = data.dst_ip || '—';
+    document.getElementById('modal-port').textContent = data.dst_port || '—';
+    document.getElementById('modal-proto').textContent = data.protocol || '—';
+    document.getElementById('modal-conf').textContent = data.confidence ? Math.round(data.confidence * 100) + '%' : '—';
+    document.getElementById('modal-time').textContent = data.timestamp || '—';
+    document.getElementById('modal-solution').textContent = data.solution || 'Monitor traffic for further anomalies.';
 
-    renderEvents();
+    // Set severity badge
+    const sev = (data.severity || 'high').toLowerCase();
+    const badgeEl = document.getElementById('modal-severity');
+    if (sev === 'high') {
+        badgeEl.textContent = '🔴 High Risk';
+        badgeEl.className = 'badge badge-takeover';
+    } else {
+        badgeEl.textContent = '🟡 Medium Risk';
+        badgeEl.className = 'badge badge-held';
+    }
+
+    // Show modal
+    document.getElementById('threat-modal').classList.add('active');
 }
 
-// ---------- Initial load ----------
-refreshStats();
-loadEvents();
+function closeThreatModal() {
+    document.getElementById('threat-modal').classList.remove('active');
+}
 
-// ---------- Auto refresh ----------
-setInterval(refreshStats, 2000);
-setInterval(loadEvents, 5000);
+// Close modal if user clicks outside the box
+document.getElementById('threat-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeThreatModal();
+});
+// --------------------------------------------------------
+// 4. INITIALIZATION & LOOPS
+// --------------------------------------------------------
+document.addEventListener('DOMContentLoaded', () => {
+    initChart();
+    refreshStats();
+    loadEvents();
+
+    // Auto-refresh timers
+    setInterval(refreshStats, 2000); // Stats & Chart every 2s
+    setInterval(loadEvents, 5000);   // Events every 5s
+});
 </script>
+<!-- ========================================================
+     THREAT DETAIL MODAL
+======================================================== -->
+<div class="modal-overlay" id="threat-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <div class="modal-title">🔍 Threat Investigation</div>
+            <button class="modal-close" onclick="closeThreatModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span id="modal-attack" style="font-size:16px; font-weight:700; color:var(--text)">Unknown Attack</span>
+                <span id="modal-severity" class="badge badge-takeover">High</span>
+            </div>
 
+            <div class="detail-grid">
+                <div class="detail-item">
+                    <div class="detail-label">Source IP</div>
+                    <div class="detail-value" id="modal-src">—</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Destination IP</div>
+                    <div class="detail-value" id="modal-dst">—</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Dest Port</div>
+                    <div class="detail-value" id="modal-port">—</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Protocol</div>
+                    <div class="detail-value" id="modal-proto">—</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Confidence</div>
+                    <div class="detail-value" id="modal-conf">—</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">Timestamp</div>
+                    <div class="detail-value" id="modal-time">—</div>
+                </div>
+            </div>
+
+            <div class="detail-item" style="background: var(--red-dim); border-color: var(--red);">
+                <div class="detail-label" style="color: var(--red);">✨ Suggested Action</div>
+                <div class="detail-value" id="modal-solution" style="color: var(--text); font-family: inherit;">—</div>
+            </div>
+
+        </div>
+    </div>
+</div>
 </body>
 </html>

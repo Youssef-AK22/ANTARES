@@ -1,42 +1,30 @@
-# Python
 __pycache__/
-*.pyc
-*.pyo
-venv/
-.venv/
+*.py[cod]
 *.egg-info/
-
-# Large models (stored in GitHub Releases)
-*.joblib
-*.pkl
-*.h5
-*.pb
-*.onnx
-models/
-!models/*.py
-!models/*.json
-
-# Data
-data/
-*.db
-*.db-wal
-*.db-shm
-*.csv
-*.csv.gz
-
-# Backups & logs
+venv/
+venv*/
+.venv/
+env/
+models/*.joblib
+models/data/
+models/*.txt
+models/*.zip
+models/*.json
+models/*.log
+models/catboost_info/
+models/training_log.txt
+catboost_info/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.json
+.env
+*.key
+key.pem
+cert.pem
+*.bak
+*.bak.*
 backups/
 logs/
-*.tar.gz
-*.zip
-
-# Config
-.env
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.pem
-*.key
-*.crt
+*.log
+*.pid

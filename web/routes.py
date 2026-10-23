@@ -374,3 +374,10 @@ def api_update_user():
         return jsonify({'success': True, 'message': 'User updated successfully'})
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)}), 500
+
+@app.route('/api/vuln-scan')
+@login_required
+def api_vuln_scan():
+    from flask import request
+    from utils.vuln_scanner import scan_network
+    return jsonify(scan_network(request.args.get('target','192.168.1.0/24')))

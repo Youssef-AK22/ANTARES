@@ -30,36 +30,35 @@ class ThreatPredictor:
         self.ok = False
 
     def load(self):
-        """Load all available AI models"""
+        """Load all available AI models (order taken from meta_stacker)."""
         model_dir = "models"
-        model_files = {
-            "rf": ["rf.joblib", "random_forest.joblib"],
-            "xgb": ["xgb.joblib", "xgboost.joblib"],
-            "lgb": ["lgb.joblib"],
-            "cat": ["cat.joblib"],
-            "gb": ["gb.joblib", "gradient_boosting.joblib"],
-            "et": ["et.joblib"],
-            "mlp": ["mlp.joblib"],
-            "svm": ["svm.joblib"],
-            "sgd": ["sgd.joblib"],
-            "lr": ["lr.joblib"],
-            "knn": ["knn.joblib"],
-            "dt": ["dt.joblib"],
-        }
+
+        meta_path = os.path.join(model_dir, "meta_stacker.joblib")
+        model_order = []
+        if os.path.exists(meta_path):
+            try:
+                meta = joblib.load(meta_path)
+                model_order = meta.get("order", []) or []
+            except Exception as e:
+                log.warning(f"Failed to read meta_stacker order: {str(e)[:60]}")
+
+        if not model_order:
+            model_order = ["rf","xgb","lgb","cat","et","mlp","svm","lr",
+                           "dt","knn","ridge","sgd","ada","bag","hgb","gb",
+                           "nb","qda"]
 
         loaded = 0
-        for name, filenames in model_files.items():
-            for fn in filenames:
-                path = os.path.join(model_dir, fn)
-                if os.path.exists(path):
-                    try:
-                        self.models[name] = joblib.load(path)
-                        loaded += 1
-                        break
-                    except Exception as e:
-                        log.warning(f"Failed to load {fn}: {str(e)[:60]}")
+        for name in model_order:
+            path = os.path.join(model_dir, f"{name}.joblib")
+            if not os.path.exists(path):
+                log.warning(f"Missing model file: {path} (vote will be 0.5)")
+                continue
+            try:
+                self.models[name] = joblib.load(path)
+                loaded += 1
+            except Exception as e:
+                log.warning(f"Failed to load {name}.joblib: {str(e)[:60]}")
 
-        # Load scaler
         scaler_path = os.path.join(model_dir, "scaler.joblib")
         if os.path.exists(scaler_path):
             try:
@@ -68,15 +67,8 @@ class ThreatPredictor:
                 log.warning(f"Failed to load scaler: {str(e)[:60]}")
 
         self.ok = loaded >= 3
-        if self.ok:
-            log.info(f"🧠 {loaded} AI models loaded + Rule Engine")
-        else:
-            log.info("⚠️ Using Rule Engine only")
-
-        # Load stacking meta-model if available
         stacker.load()
-
-        return True
+        log.info(f"Loaded {loaded}/{len(model_order)} models")
 
     def extract(self, pkt):
         """Extract features from a Scapy packet."""
@@ -242,5 +234,43 @@ class ThreatPredictor:
         else:
             return "Normal", max(0.9, 1 - final_score), "Normal Traffic", "", "None"
 
+
+    def predict_flow(self, features_7):
+        """Flow-level AI prediction on CIC-IDS-2017 columns 1-7:
+        [dst_port, duration_us, fwd_pkts, bwd_pkts, fwd_bytes, bwd_bytes, fwd_max_len]
+        Returns (risk, confidence, attack_type, solution, severity)."""
+        if not self.models or self.scaler is None:
+            return "Normal", 0.5, "Normal Traffic", "", "None"
+        try:
+            import numpy as _np
+            x = self.scaler.transform(_np.array([features_7], dtype=float))
+            votes = []
+            for name in self.model_order:
+                m = self.models.get(name)
+                if m is None:
+                    votes.append(0.5)
+                    continue
+                try:
+                    if hasattr(m, 'predict_proba'):
+                        pp = m.predict_proba(x)[0]
+                        votes.append(float(pp[1]) if len(pp) >= 2 else float(pp[0]))
+                    else:
+                        votes.append(float(m.predict(x)[0]))
+                except Exception:
+                    votes.append(0.5)
+            if self.stacker and self.stacker.is_ready():
+                ai_score = self.stacker.predict(votes)
+            else:
+                ai_score = sum(votes) / len(votes) if votes else 0.5
+            if ai_score > 0.85:
+                return "High", ai_score, "DDoS", "Block source IP", "High"
+            elif ai_score > 0.5:
+                return "Medium", ai_score, "Suspicious Flow", "Monitor source IP", "Medium"
+            elif ai_score > 0.3:
+                return "Low", ai_score, "Anomaly", "Log only", "Low"
+            return "Normal", ai_score, "Normal Traffic", "", "None"
+        except Exception as e:
+            log.warning(f"predict_flow failed: {e}")
+            return "Normal", 0.5, "Normal Traffic", "", "None"
 
 predictor = ThreatPredictor()

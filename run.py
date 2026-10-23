@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
+import warnings
+# Ignore ALL warnings to keep the security logs clean
+warnings.filterwarnings("ignore")
 import sys
 import os
 import signal
 import warnings
 warnings.filterwarnings("ignore")
+warnings.filterwarnings("ignore", category=ResourceWarning)
+warnings.filterwarnings("ignore", category=UserWarning, module="sklearn")
+
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

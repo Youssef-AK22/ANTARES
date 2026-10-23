@@ -1,3 +1,10 @@
+autoblock:
+  dry_run: false
+  enabled: true
+  threshold: 0.75
+  whitelist:
+  - 127.0.0.1
+  - ::1
 category: home
 dashboard:
   host: 0.0.0.0

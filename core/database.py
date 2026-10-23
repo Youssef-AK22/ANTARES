@@ -8,11 +8,11 @@ class DB:
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         self._local = threading.local()
         self._create_tables()
-    
+
     @property
     def conn(self):
         if not hasattr(self._local, 'conn') or self._local.conn is None:
-            self._local.conn = sqlite3.connect(self.path)
+            self._local.conn = sqlite3.connect(self.path, check_same_thread=False)
             self._local.conn.execute("PRAGMA journal_mode=WAL")
             self._local.conn.execute("PRAGMA synchronous=NORMAL")
             self._local.conn.row_factory = sqlite3.Row

@@ -232,4 +232,5 @@ print("=" * 70)
 
 # Save results
 with open(str(paths.root / f'stress_test_{datetime.now().strftime("%Y%m%d_%H%M%S")}.json'), 'w') as f:
+    json.dump({"scores": scores, "overall": overall}, f, indent=2)
 print(f"\n📁 Results saved!")

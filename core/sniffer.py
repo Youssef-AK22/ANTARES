@@ -12,6 +12,7 @@ from core.predictor import predictor
 from core.database import DB
 from utils.port_manager import close_port, is_closed
 from utils.logger import get_logger
+from utils.feature_extractor import flow_tracker
 from utils.shield import analyze as shield_analyze, evaluate_ai
 from utils.correlation import correlator
 from utils.autoblock import autoblocker
@@ -198,6 +199,43 @@ def process(pkt):
         pass
 
 
+def _flush_ai_flows():
+    """Every 2s, flush expired flows → AI predict → queue for DB if not Normal."""
+    log.info("🔄 AI flow flusher started")
+    while running():
+        time.sleep(2)
+        try:
+            flows = flow_tracker.flush_expired()
+            for key, features in flows:
+                try:
+                    risk, conf, at, solution, sev = predictor.predict_flow(features)
+                    if risk == "Normal":
+                        continue
+                    info = {
+                        'src_ip': key[0], 'dst_ip': key[2],
+                        'src_port': key[1], 'dst_port': key[3],
+                        'protocol': str(key[4]),
+                        'length': int(features[6]),
+                        'prediction': risk, 'confidence': float(conf),
+                        'attack_type': at, 'severity': sev,
+                        'port_action': '', 'solution': solution,
+                        'timestamp': datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    }
+                    _q.put(info)
+                    with _lock:
+                        if risk in ("High", "Medium"):
+                            _stats['suspicious_packets'] += 1
+                            if risk == "High":
+                                _stats['high_risk'] += 1
+                            elif risk == "Medium":
+                                _stats['medium_risk'] += 1
+                except Exception as _e:
+                    log.debug(f"flow predict failed: {_e}")
+        except Exception as _e:
+            log.error(f"flush worker error: {_e}")
+    log.info("🛑 AI flow flusher stopped")
+
+
 def start():
     global _active, _stop
     if _active: 
@@ -219,6 +257,9 @@ def start():
     
     # Load AI Models
     predictor.load()
+
+    # AI flow flusher
+    threading.Thread(target=_flush_ai_flows, daemon=True, name="ai_flush").start()
 
 
 def stop():

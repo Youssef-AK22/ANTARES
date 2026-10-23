@@ -235,4 +235,42 @@ class ThreatPredictor:
             return "Normal", max(0.9, 1 - final_score), "Normal Traffic", "", "None"
 
 
+    def predict_flow(self, features_7):
+        """Flow-level AI prediction on CIC-IDS-2017 columns 1-7:
+        [dst_port, duration_us, fwd_pkts, bwd_pkts, fwd_bytes, bwd_bytes, fwd_max_len]
+        Returns (risk, confidence, attack_type, solution, severity)."""
+        if not self.models or self.scaler is None:
+            return "Normal", 0.5, "Normal Traffic", "", "None"
+        try:
+            import numpy as _np
+            x = self.scaler.transform(_np.array([features_7], dtype=float))
+            votes = []
+            for name in self.model_order:
+                m = self.models.get(name)
+                if m is None:
+                    votes.append(0.5)
+                    continue
+                try:
+                    if hasattr(m, 'predict_proba'):
+                        pp = m.predict_proba(x)[0]
+                        votes.append(float(pp[1]) if len(pp) >= 2 else float(pp[0]))
+                    else:
+                        votes.append(float(m.predict(x)[0]))
+                except Exception:
+                    votes.append(0.5)
+            if self.stacker and self.stacker.is_ready():
+                ai_score = self.stacker.predict(votes)
+            else:
+                ai_score = sum(votes) / len(votes) if votes else 0.5
+            if ai_score > 0.85:
+                return "High", ai_score, "DDoS", "Block source IP", "High"
+            elif ai_score > 0.5:
+                return "Medium", ai_score, "Suspicious Flow", "Monitor source IP", "Medium"
+            elif ai_score > 0.3:
+                return "Low", ai_score, "Anomaly", "Log only", "Low"
+            return "Normal", ai_score, "Normal Traffic", "", "None"
+        except Exception as e:
+            log.warning(f"predict_flow failed: {e}")
+            return "Normal", 0.5, "Normal Traffic", "", "None"
+
 predictor = ThreatPredictor()

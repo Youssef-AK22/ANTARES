@@ -14,9 +14,7 @@
 <body>
 
 <div class="layout">
-    <!-- ========================================================
-         SIDEBAR NAVIGATION
-    ======================================================== -->
+    <!-- SIDEBAR NAVIGATION -->
     <aside class="sidebar">
         <div class="brand-mark">A</div>
         <nav class="sidebar-nav">
@@ -32,9 +30,7 @@
         </div>
     </aside>
 
-    <!-- ========================================================
-         MAIN CONTENT
-    ======================================================== -->
+    <!-- MAIN CONTENT -->
     <main class="main">
 
         <!-- TOPBAR -->
@@ -56,6 +52,8 @@
                     <span data-theme-icon>☀️</span>
                 </button>
                 <button class="btn" onclick="location.reload()">Refresh</button>
+                <!-- Youssef's new Network Scan button -->
+                <button class="btn btn-outline" onclick="runVulnScan()">🛡️ Scan Network</button>
             </div>
         </div>
 
@@ -121,6 +119,7 @@
             <!-- Events List Card -->
             <div class="card">
                 <div class="tabs" id="event-tabs">
+                    <!-- Keeping YOUR tabs (Essam's setFilter logic) -->
                     <button class="active" data-tab="all" onclick="setFilter('all')">All events</button>
                     <button data-tab="threats" onclick="setFilter('threats')">Threats</button>
                     <button data-tab="ports" onclick="setFilter('ports')">Ports</button>
@@ -188,234 +187,7 @@
     </main>
 </div>
 
-<!-- ========================================================
-     JAVASCRIPT LOGIC
-======================================================== -->
-<script>
-// --- Global Variables ---
-let chartInstance = null;
-let allEvents = [];
-let currentFilter = 'all';
-const MAX_CHART_POINTS = 30;
-
-// --------------------------------------------------------
-// 1. CHART.JS SETUP
-// --------------------------------------------------------
-function initChart() {
-    const ctx = document.getElementById('liveTrafficChart').getContext('2d');
-    
-    // Get theme colors
-    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
-    const textColor = isDark ? '#8b949e' : '#475569';
-
-    chartInstance = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: Array(MAX_CHART_POINTS).fill(''),
-            datasets: [{
-                label: 'Packets / min',
-                data: Array(MAX_CHART_POINTS).fill(0),
-                borderColor: '#58a6ff', // Primary blue
-                backgroundColor: 'rgba(88, 166, 255, 0.1)',
-                borderWidth: 2,
-                tension: 0.4, // Smooth curves
-                fill: true,
-                pointRadius: 0 // No dots, just the line
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: { duration: 0 }, // Instant update for live feel
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { display: false }, // Hide X axis
-                y: {
-                    beginAtZero: true,
-                    grid: { color: gridColor, drawBorder: false },
-                    ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 10 } }
-                }
-            }
-        }
-    });
-}
-
-// Update chart colors when theme changes
-const originalToggleTheme = window.toggleTheme;
-window.toggleTheme = function() {
-    originalToggleTheme();
-    if (chartInstance) {
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-        chartInstance.options.scales.y.grid.color = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
-        chartInstance.options.scales.y.ticks.color = isDark ? '#8b949e' : '#475569';
-        chartInstance.update();
-    }
-};
-
-// --------------------------------------------------------
-// 2. FETCH STATS & UPDATE CHART
-// --------------------------------------------------------
-async function refreshStats() {
-    const data = await api('/api/status');
-    if (!data || !data.live_stats) return;
-
-    const s = data.live_stats;
-    const currentRate = Math.round((s.packet_rate || 0) * 60);
-
-    // Update DOM elements
-    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    
-    animateNumber(document.getElementById('stat-total'), s.total_packets || 0);
-    setText('packet-rate', currentRate);
-    setText('stat-high', s.high_risk || 0);
-    setText('stat-medium', s.medium_risk || 0);
-    setText('stat-suspicious', s.suspicious_packets || 0);
-
-    // Calculate Risk %
-    const total = s.total_packets || 1;
-    const risk = Math.round(((s.suspicious_packets || 0) / total) * 100);
-    setText('stat-risk', risk + '%');
-
-    // Push data to Chart
-    if (chartInstance) {
-        chartInstance.data.datasets[0].data.push(currentRate);
-        chartInstance.data.datasets[0].data.shift(); // Remove oldest point
-        chartInstance.update();
-    }
-}
-
-// --------------------------------------------------------
-// 3. FETCH EVENTS & FILTER
-// --------------------------------------------------------
-async function loadEvents() {
-    const rows = await api('/api/packets?limit=100');
-    if (!rows || !Array.isArray(rows)) return;
-    allEvents = rows;
-    renderEvents();
-}
-
-function setFilter(filter) {
-    currentFilter = filter;
-    document.querySelectorAll('#event-tabs button').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === filter);
-    });
-    renderEvents();
-}
-
-function renderEvents() {
-    const list = document.getElementById('events-list');
-    if (!list) return;
-
-    let filtered = allEvents;
-
-    // Filter Logic
-    if (currentFilter === 'threats') {
-        filtered = allEvents.filter(p => {
-            const sev = (p.severity || '').toLowerCase();
-            const pred = (p.prediction || '').toLowerCase();
-            return sev === 'high' || sev === 'medium' || pred.includes('high') || pred.includes('medium');
-        });
-    } else if (currentFilter === 'ports') {
-        filtered = allEvents.filter(p => {
-            const type = (p.attack_type || '').toLowerCase();
-            return type.includes('port') || type.includes('scan') || type.includes('syn');
-        });
-    } else if (currentFilter === 'users') {
-        filtered = allEvents.filter(p => {
-            const type = (p.attack_type || '').toLowerCase();
-            return type.includes('ssh') || type.includes('brute') || type.includes('ftp') || type.includes('rdp');
-        });
-    }
-
-    filtered = filtered.slice(0, 15); // Show latest 15
-
-    if (filtered.length === 0) {
-        list.innerHTML = `<div class="event-row" style="padding: 40px 12px; text-align: center; color: var(--text-3);">No events match "${currentFilter}"</div>`;
-        return;
-    }
-
-    list.innerHTML = filtered.map(p => {
-        const time = p.timestamp ? p.timestamp.split(' ')[1] : '--:--:--';
-        const pred = (p.prediction || 'Normal').toString();
-        const severity = (p.severity || p.risk || '').toString().toLowerCase();
-
-        let badgeClass = 'badge-normal';
-        let typeLabel = 'Normal';
-        if (pred.toLowerCase().includes('high') || severity === 'high') {
-            badgeClass = 'badge-takeover'; typeLabel = 'High';
-        } else if (pred.toLowerCase().includes('medium') || severity === 'medium') {
-            badgeClass = 'badge-held'; typeLabel = 'Medium';
-        }
-
-        return `
-	<div class="event-row" onclick="openThreatModal(${p.id})">                <span class="event-time">${time}</span>
-                <span class="event-type">${pred}</span>
-                <span class="event-name">${p.attack_type || 'Traffic'}</span>
-                <span class="event-desc">${p.src_ip || '?'} → ${p.dst_ip || '?'}:${p.dst_port || '?'}</span>
-                <span class="event-count">${p.confidence ? Math.round(p.confidence * 100) + '%' : ''}</span>
-                <span class="badge ${badgeClass}">${typeLabel}</span>
-            </div>
-        `;
-    }).join('');
-}
-
-// --------------------------------------------------------
-// 5. THREAT DETAIL MODAL
-// --------------------------------------------------------
-function openThreatModal(id) {
-    const data = allEvents.find(e => e.id === id);
-    if (!data) return;
-
-    // Populate text fields
-    document.getElementById('modal-attack').textContent = data.attack_type || 'Unknown Traffic';
-    document.getElementById('modal-src').textContent = data.src_ip || '—';
-    document.getElementById('modal-dst').textContent = data.dst_ip || '—';
-    document.getElementById('modal-port').textContent = data.dst_port || '—';
-    document.getElementById('modal-proto').textContent = data.protocol || '—';
-    document.getElementById('modal-conf').textContent = data.confidence ? Math.round(data.confidence * 100) + '%' : '—';
-    document.getElementById('modal-time').textContent = data.timestamp || '—';
-    document.getElementById('modal-solution').textContent = data.solution || 'Monitor traffic for further anomalies.';
-
-    // Set severity badge
-    const sev = (data.severity || 'high').toLowerCase();
-    const badgeEl = document.getElementById('modal-severity');
-    if (sev === 'high') {
-        badgeEl.textContent = '🔴 High Risk';
-        badgeEl.className = 'badge badge-takeover';
-    } else {
-        badgeEl.textContent = '🟡 Medium Risk';
-        badgeEl.className = 'badge badge-held';
-    }
-
-    // Show modal
-    document.getElementById('threat-modal').classList.add('active');
-}
-
-function closeThreatModal() {
-    document.getElementById('threat-modal').classList.remove('active');
-}
-
-// Close modal if user clicks outside the box
-document.getElementById('threat-modal').addEventListener('click', function(e) {
-    if (e.target === this) closeThreatModal();
-});
-// --------------------------------------------------------
-// 4. INITIALIZATION & LOOPS
-// --------------------------------------------------------
-document.addEventListener('DOMContentLoaded', () => {
-    initChart();
-    refreshStats();
-    loadEvents();
-
-    // Auto-refresh timers
-    setInterval(refreshStats, 2000); // Stats & Chart every 2s
-    setInterval(loadEvents, 5000);   // Events every 5s
-});
-</script>
-<!-- ========================================================
-     THREAT DETAIL MODAL
-======================================================== -->
+<!-- THREAT DETAIL MODAL (Essam's UI) -->
 <div class="modal-overlay" id="threat-modal">
     <div class="modal">
         <div class="modal-header">
@@ -464,5 +236,237 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
     </div>
 </div>
+
+<!-- ========================================================
+     JAVASCRIPT LOGIC
+======================================================== -->
+<script>
+// --- Global Variables ---
+let chartInstance = null;
+let allEvents = [];
+let currentFilter = 'all';
+const MAX_CHART_POINTS = 30;
+
+// 1. CHART.JS SETUP
+function initChart() {
+    const ctx = document.getElementById('liveTrafficChart').getContext('2d');
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+    const textColor = isDark ? '#8b949e' : '#475569';
+
+    chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: Array(MAX_CHART_POINTS).fill(''),
+            datasets: [{
+                label: 'Packets / min',
+                data: Array(MAX_CHART_POINTS).fill(0),
+                borderColor: '#58a6ff',
+                backgroundColor: 'rgba(88, 166, 255, 0.1)',
+                borderWidth: 2,
+                tension: 0.4,
+                fill: true,
+                pointRadius: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 0 },
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { display: false },
+                y: { beginAtZero: true, grid: { color: gridColor, drawBorder: false }, ticks: { color: textColor, font: { family: 'JetBrains Mono', size: 10 } } }
+            }
+        }
+    });
+}
+
+const originalToggleTheme = window.toggleTheme;
+window.toggleTheme = function() {
+    originalToggleTheme();
+    if (chartInstance) {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        chartInstance.options.scales.y.grid.color = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+        chartInstance.options.scales.y.ticks.color = isDark ? '#8b949e' : '#475569';
+        chartInstance.update();
+    }
+};
+
+// 2. FETCH STATS & UPDATE CHART
+async function refreshStats() {
+    const data = await api('/api/status');
+    if (!data || !data.live_stats) return;
+
+    const s = data.live_stats;
+    const currentRate = Math.round((s.packet_rate || 0) * 60);
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    
+    animateNumber(document.getElementById('stat-total'), s.total_packets || 0);
+    setText('packet-rate', currentRate);
+    setText('stat-high', s.high_risk || 0);
+    setText('stat-medium', s.medium_risk || 0);
+    setText('stat-suspicious', s.suspicious_packets || 0);
+
+    const total = s.total_packets || 1;
+    const risk = Math.round(((s.suspicious_packets || 0) / total) * 100);
+    setText('stat-risk', risk + '%');
+
+    if (chartInstance) {
+        chartInstance.data.datasets[0].data.push(currentRate);
+        chartInstance.data.datasets[0].data.shift();
+        chartInstance.update();
+    }
+}
+
+// 3. FETCH EVENTS & FILTER (Essam's logic)
+async function loadEvents() {
+    const rows = await api('/api/packets?limit=100');
+    if (!rows || !Array.isArray(rows)) return;
+    allEvents = rows;
+    renderEvents();
+}
+
+function setFilter(filter) {
+    currentFilter = filter;
+    document.querySelectorAll('#event-tabs button').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === filter);
+    });
+    renderEvents();
+}
+
+function renderEvents() {
+    const list = document.getElementById('events-list');
+    if (!list) return;
+
+    let filtered = allEvents;
+    if (currentFilter === 'threats') {
+        filtered = allEvents.filter(p => {
+            const sev = (p.severity || '').toLowerCase();
+            const pred = (p.prediction || '').toLowerCase();
+            return sev === 'high' || sev === 'medium' || pred.includes('high') || pred.includes('medium');
+        });
+    } else if (currentFilter === 'ports') {
+        filtered = allEvents.filter(p => {
+            const type = (p.attack_type || '').toLowerCase();
+            return type.includes('port') || type.includes('scan') || type.includes('syn');
+        });
+    } else if (currentFilter === 'users') {
+        filtered = allEvents.filter(p => {
+            const type = (p.attack_type || '').toLowerCase();
+            return type.includes('ssh') || type.includes('brute') || type.includes('ftp') || type.includes('rdp');
+        });
+    }
+
+    filtered = filtered.slice(0, 15);
+
+    if (filtered.length === 0) {
+        list.innerHTML = `<div class="event-row" style="padding: 40px 12px; text-align: center; color: var(--text-3);">No events match "${currentFilter}"</div>`;
+        return;
+    }
+
+    list.innerHTML = filtered.map(p => {
+        const time = p.timestamp ? p.timestamp.split(' ')[1] : '--:--:--';
+        const pred = (p.prediction || 'Normal').toString();
+        const severity = (p.severity || p.risk || '').toString().toLowerCase();
+
+        let badgeClass = 'badge-normal';
+        let typeLabel = 'Normal';
+        if (pred.toLowerCase().includes('high') || severity === 'high') {
+            badgeClass = 'badge-takeover'; typeLabel = 'High';
+        } else if (pred.toLowerCase().includes('medium') || severity === 'medium') {
+            badgeClass = 'badge-held'; typeLabel = 'Medium';
+        }
+
+        return `
+            <div class="event-row" onclick="openThreatModal(${p.id})">
+                <span class="event-time">${time}</span>
+                <span class="event-type">${pred}</span>
+                <span class="event-name">${p.attack_type || 'Traffic'}</span>
+                <span class="event-desc">${p.src_ip || '?'} → ${p.dst_ip || '?'}:${p.dst_port || '?'}</span>
+                <span class="event-count">${p.confidence ? Math.round(p.confidence * 100) + '%' : ''}</span>
+                <span class="badge ${badgeClass}">${typeLabel}</span>
+            </div>
+        `;
+    }).join('');
+}
+
+// 4. THREAT DETAIL MODAL (Essam's logic)
+function openThreatModal(id) {
+    const data = allEvents.find(e => e.id === id);
+    if (!data) return;
+
+    document.getElementById('modal-attack').textContent = data.attack_type || 'Unknown Traffic';
+    document.getElementById('modal-src').textContent = data.src_ip || '—';
+    document.getElementById('modal-dst').textContent = data.dst_ip || '—';
+    document.getElementById('modal-port').textContent = data.dst_port || '—';
+    document.getElementById('modal-proto').textContent = data.protocol || '—';
+    document.getElementById('modal-conf').textContent = data.confidence ? Math.round(data.confidence * 100) + '%' : '—';
+    document.getElementById('modal-time').textContent = data.timestamp || '—';
+    document.getElementById('modal-solution').textContent = data.solution || 'Monitor traffic for further anomalies.';
+
+    const sev = (data.severity || 'high').toLowerCase();
+    const badgeEl = document.getElementById('modal-severity');
+    if (sev === 'high') {
+        badgeEl.textContent = '🔴 High Risk';
+        badgeEl.className = 'badge badge-takeover';
+    } else {
+        badgeEl.textContent = '🟡 Medium Risk';
+        badgeEl.className = 'badge badge-held';
+    }
+
+    document.getElementById('threat-modal').classList.add('active');
+}
+
+function closeThreatModal() {
+    document.getElementById('threat-modal').classList.remove('active');
+}
+
+document.getElementById('threat-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeThreatModal();
+});
+
+// 5. INITIALIZATION
+document.addEventListener('DOMContentLoaded', () => {
+    initChart();
+    refreshStats();
+    loadEvents();
+    setInterval(refreshStats, 2000);
+    setInterval(loadEvents, 5000);
+});
+</script>
+
+<!-- 6. YOU SSEF'S NETWORK SCANNER SCRIPT -->
+<script>
+function runVulnScan() {
+    const b = event.target;
+    b.disabled = true;
+    const o = b.textContent;
+    b.textContent = "Scanning…";
+    
+    fetch('/api/vuln-scan')
+        .then(r => r.json())
+        .then(d => {
+            b.disabled = false; b.textContent = o;
+            if (d.error) { alert("Scan error: " + d.error); return; }
+            if (!d.hosts || !d.hosts.length) { alert("No open ports on " + d.target); return; }
+            
+            let m = `✅ ${d.hosts.length} host(s) on ${d.target}\n\n`;
+            d.hosts.forEach(h => {
+                m += h.ip + "\n";
+                h.ports.forEach(p => {
+                    m += `  • ${p.port}/tcp  ${p.service}  ${p.product} ${p.version}\n`;
+                });
+                m += "\n";
+            });
+            alert(m);
+        })
+        .catch(e => {
+            b.disabled = false; b.textContent = o;
+            alert("Request failed: " + e);
+        });
+}
+</script>
+
 </body>
 </html>

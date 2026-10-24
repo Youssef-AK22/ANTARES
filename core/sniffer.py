@@ -76,8 +76,37 @@ def get_default_interface():
 
 def process(pkt):
     """Called for every single packet captured by Scapy."""
+    # Spoofing detection (runs on ALL packets, incl. ARP)
+    try:
+        from utils.spoof_detector import analyze_all as _spoof_all
+        from scapy.all import ARP as _ARP, DNS as _DNS
+        _sp_at, _sp_sev, _sp_src = _spoof_all(pkt)
+        if _sp_at:
+            _proto = "ARP" if pkt.haslayer(_ARP) else ("DNS" if pkt.haslayer(_DNS) else "IP")
+            _dst = pkt[IP].dst if pkt.haslayer(IP) else "unknown"
+            _q.put({
+                "src_ip": _sp_src or "unknown", "dst_ip": _dst,
+                "src_port": 0, "dst_port": 0,
+                "protocol": _proto, "length": len(pkt),
+                "prediction": _sp_sev, "confidence": 1.0,
+                "attack_type": _sp_at, "severity": _sp_sev,
+                "port_action": "", "solution": "Investigate source IP",
+                "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            })
+            with _lock:
+                _stats["suspicious_packets"] += 1
+                if _sp_sev == "High": _stats["high_risk"] += 1
+                elif _sp_sev == "Medium": _stats["medium_risk"] += 1
+    except Exception as _sp_err:
+        log.debug(f"spoof detect failed: {_sp_err}")
+
     if not pkt.haslayer(IP): 
         return
+    # Flow accumulation for AI (7 CIC-IDS features)
+    try:
+        flow_tracker.add_packet(pkt)
+    except Exception as _fe:
+        log.debug(f"flow add failed: {_fe}")
     try:
         f = predictor.extract(pkt)
         if not f: 

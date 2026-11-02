@@ -266,7 +266,8 @@ class ThreatPredictor:
             else:
                 ai_score = sum(votes) / len(votes) if votes else 0.5
             if ai_score > 0.85:
-                return "High", ai_score, "DDoS", "Block source IP", "High"
+                variant = self.classify_ddos_variant(features_7)
+                return "High", ai_score, variant, "Block source IP", "High"
             elif ai_score > 0.5:
                 return "Medium", ai_score, "Suspicious Flow", "Monitor source IP", "Medium"
             elif ai_score > 0.3:
@@ -275,5 +276,38 @@ class ThreatPredictor:
         except Exception as e:
             log.warning(f"predict_flow failed: {e}")
             return "Normal", 0.5, "Normal Traffic", "", "None"
+
+    def classify_ddos_variant(self, features_7, protocol=6):
+        """Split generic 'DDoS' into subtypes using flow features.
+        features_7 = [dst_port, dur_us, fwd_pkts, bwd_pkts, fwd_bytes, bwd_bytes, fwd_max]
+        protocol = 6 (TCP), 17 (UDP), 1 (ICMP)
+        """
+        try:
+            dst_port, dur_us, fwd_pkts, bwd_pkts, fwd_bytes, bwd_bytes, fwd_max = features_7
+        except Exception:
+            return "DDoS"
+        dur_s = max(dur_us / 1_000_000.0, 0.001)
+
+        if bwd_bytes > 0 and fwd_bytes > 0:
+            ratio = bwd_bytes / fwd_bytes
+            if ratio > 100 and dst_port in (53, 123, 1900, 5353):
+                return "DDoS Amplification"
+
+        if protocol == 1 and fwd_pkts > 20:
+            return "ICMP Flood"
+
+        if protocol == 17 and fwd_pkts > 50 and bwd_pkts < 5:
+            return "UDP Flood"
+
+        if fwd_pkts > 100 and bwd_pkts < 5 and dst_port in (80, 443, 22, 21, 25):
+            return "SYN Flood"
+
+        if dst_port in (80, 8080, 443) and dur_s > 30 and fwd_pkts < 10:
+            return "Slowloris"
+
+        if dst_port in (80, 8080, 443) and fwd_pkts > 20 and dur_s < 5:
+            return "HTTP Flood"
+
+        return "DDoS"
 
 predictor = ThreatPredictor()

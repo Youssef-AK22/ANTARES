@@ -1,0 +1,36 @@
+{
+  "versions": [
+    {
+      "id": "v20261130_112053",
+      "created": "2026-11-30T11:20:53",
+      "git_sha": "f82a682",
+      "models": [
+        "ada.joblib",
+        "bag.joblib",
+        "cat.joblib",
+        "dt.joblib",
+        "et.joblib",
+        "gb.joblib",
+        "hgb.joblib",
+        "iso.joblib",
+        "knn.joblib",
+        "label_encoder.joblib",
+        "lgb.joblib",
+        "lr.joblib",
+        "meta_stacker.joblib",
+        "mlp.joblib",
+        "nb.joblib",
+        "qda.joblib",
+        "rf.joblib",
+        "ridge.joblib",
+        "scaler.joblib",
+        "sgd.joblib",
+        "svm.joblib",
+        "xgb.joblib"
+      ],
+      "count": 22,
+      "cv_accuracy": 0.98
+    }
+  ],
+  "current": "v20261130_112053"
+}

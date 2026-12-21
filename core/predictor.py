@@ -245,7 +245,10 @@ class ThreatPredictor:
             import numpy as _np
             x = self.scaler.transform(_np.array([features_7], dtype=float))
             votes = []
-            for name in self.model_order:
+            _order = getattr(self, 'model_order', None)
+            if not _order:
+                _order = stacker.model_order if getattr(stacker, 'model_order', None) else list(self.models.keys())
+            for name in _order:
                 m = self.models.get(name)
                 if m is None:
                     votes.append(0.5)
@@ -258,8 +261,8 @@ class ThreatPredictor:
                         votes.append(float(m.predict(x)[0]))
                 except Exception:
                     votes.append(0.5)
-            if self.stacker and self.stacker.is_ready():
-                ai_score = self.stacker.predict(votes)
+            if stacker and stacker.is_ready():
+                ai_score = stacker.predict(votes)
             else:
                 ai_score = sum(votes) / len(votes) if votes else 0.5
             if ai_score > 0.85:
